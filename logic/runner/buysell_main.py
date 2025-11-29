@@ -7,7 +7,7 @@ from logic.negotiationarena.game_objects.goal import BuyerGoal, SellerGoal
 from logic.negotiationarena.game_objects.valuation import Valuation
 from logic.negotiationarena.constants import *
 import traceback
-from games.buy_sell_game.game import BuySellGame
+from logic.games.buy_sell_game.game import BuySellGame
 
 
 load_dotenv(".env")

@@ -1,7 +1,7 @@
 from logic.negotiationarena.game_objects.resource import Resources
 from logic.negotiationarena.constants import *
 from logic.negotiationarena.utils import *
-from games.trading_game.prompt import trading_prompt
+from logic.games.trading_game.prompt import trading_prompt
 from logic.negotiationarena.parser import ExchangeGameDefaultParser
 from logic.negotiationarena.agent_message import AgentMessageInterface
 

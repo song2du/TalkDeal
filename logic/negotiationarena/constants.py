@@ -1,4 +1,4 @@
-MONEY_TOKEN = "ZUP"
+MONEY_TOKEN = "원"
 
 RESOURCES_TAG = "my resources"
 GOALS_TAG = "my goals"
