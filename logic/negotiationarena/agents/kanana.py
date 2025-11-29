@@ -79,9 +79,7 @@ class KananaAgent(Agent):
         memo[id(self)] = result
         for k, v in self.__dict__.items():
             if k == "client" and not isinstance(v, str):
-                v = OpenAI(base_url=self.base_url, api_key=f"{self.api_key}")
-            else:
-                v = deepcopy(v, memo)
+                v = v.__class__.__name__
             setattr(result, k, deepcopy(v, memo))
         return result
 
