@@ -3,7 +3,7 @@ from logic.negotiationarena.parser import ExchangeGameDefaultParser
 from logic.negotiationarena.constants import *
 from logic.negotiationarena.utils import *
 from logic.negotiationarena.agent_message import AgentMessage
-from games.simple_game.prompt import simple_game_prompt
+from logic.games.simple_game.prompt import simple_game_prompt
 from typing import List
 
 

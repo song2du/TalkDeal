@@ -2,7 +2,7 @@ from dotenv import load_dotenv
 from logic.negotiationarena.agents.chatgpt import ChatGPTAgent
 from logic.negotiationarena.game_objects.resource import Resources
 from logic.negotiationarena.game_objects.goal import UltimatumGoal
-from games.ultimatum.one_shot_ultimatum.game import UltimatumOneShotGame
+from logic.games.ultimatum.one_shot_ultimatum.game import UltimatumOneShotGame
 from logic.negotiationarena.constants import *
 
 load_dotenv(".env")

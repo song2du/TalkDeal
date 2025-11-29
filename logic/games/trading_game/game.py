@@ -3,7 +3,7 @@ import sys
 sys.path.append(".")
 from logic.negotiationarena.alternating_game import AlternatingGameEndsOnTag
 from logic.negotiationarena.constants import *
-from games.trading_game.interface import TradingGameDefaultParser
+from logic.games.trading_game.interface import TradingGameDefaultParser
 
 
 class TradingGame(AlternatingGameEndsOnTag):

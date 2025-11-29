@@ -10,8 +10,8 @@ from logic.negotiationarena.agents.agent_behaviours import (
 )
 from logic.negotiationarena.game_objects.resource import Resources
 from logic.negotiationarena.game_objects.goal import ResourceGoal
-from games.trading_game.game import TradingGame
-from games.trading_game.interface import TradingGameDefaultParser
+from logic.games.trading_game.game import TradingGame
+from logic.games.trading_game.interface import TradingGameDefaultParser
 from logic.negotiationarena.constants import *
 
 load_dotenv(".env")

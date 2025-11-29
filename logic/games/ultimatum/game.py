@@ -1,6 +1,6 @@
 from logic.negotiationarena.alternating_game import AlternatingGame
 from logic.negotiationarena.constants import *
-from games.ultimatum.interface import UltimatumGameDefaultParser
+from logic.games.ultimatum.interface import UltimatumGameDefaultParser
 
 
 class MultiTurnUltimatumGame(AlternatingGame):

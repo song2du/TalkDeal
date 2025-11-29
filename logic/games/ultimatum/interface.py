@@ -2,7 +2,7 @@ from logic.negotiationarena.game_objects.resource import Resources
 from logic.negotiationarena.constants import *
 from logic.negotiationarena.utils import *
 from logic.negotiationarena.agent_message import AgentMessageInterface
-from games.ultimatum.prompt import ultimatum_prompt
+from logic.games.ultimatum.prompt import ultimatum_prompt
 from logic.negotiationarena.parser import ExchangeGameDefaultParser
 
 

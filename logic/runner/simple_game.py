@@ -3,7 +3,7 @@ from dotenv import load_dotenv
 import inspect
 from logic.negotiationarena.agents import *
 from logic.negotiationarena.game_objects.resource import Resources
-from games.simple_game.game import SimpleGame
+from logic.games.simple_game.game import SimpleGame
 from logic.negotiationarena.constants import *
 
 load_dotenv(".env")

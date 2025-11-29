@@ -12,7 +12,7 @@ from logic.negotiationarena.constants import (
 )
 
 from logic.negotiationarena.utils import extract_multiple_tags
-from games.buy_sell_game.prompt import buy_sell_prompt
+from logic.games.buy_sell_game.prompt import buy_sell_prompt
 from logic.negotiationarena.parser import ExchangeGameDefaultParser
 from logic.negotiationarena.agent_message import AgentMessage
 
