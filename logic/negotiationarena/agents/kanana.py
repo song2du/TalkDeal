@@ -17,7 +17,7 @@ class KananaAgent(Agent):
         agent_name: str,
         model=None,
         temperature=0.7,
-        max_tokens=1024,
+        max_tokens=400,
         seed=None,
     ):
         super().__init__(agent_name)
