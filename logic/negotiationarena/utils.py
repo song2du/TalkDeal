@@ -49,7 +49,37 @@ def from_name_and_tag_to_message(name, tag):
 
 
 def text_to_dict(s):
-    return {k: int(v) for k, v in (item.split(": ") for item in s.split(", "))}
+    result = {}
+    if not s:
+        return result
+
+    # 1. 콤마(,)를 기준으로 먼저 나눕니다.
+    items = s.split(",")
+    
+    for item in items:
+        item = item.strip() # 앞뒤 공백 제거
+        if not item: 
+            continue # 빈 항목(예: 끝에 남은 콤마)이면 패스
+            
+        # 2. 콜론(:)을 기준으로 키와 값을 나눕니다.
+        if ":" in item:
+            parts = item.split(":")
+            
+            # 파트가 2개 이상일 경우 (Key: Value)
+            if len(parts) >= 2:
+                key = parts[0].strip()
+                # 값 부분에 또 콜론이 있을 수 있으니 나머지를 합칩니다 (안전장치)
+                val_str = "".join(parts[1:]).strip()
+                
+                try:
+                    # 값이 숫자인 경우 정수로 변환
+                    val = int(float(val_str)) # float 처리 후 int (안전장치)
+                    result[key] = val
+                except ValueError:
+                    # 숫자가 아니면 그냥 문자열로 저장하거나 무시
+                    continue
+                    
+    return result
 
 
 def get_next_filename(prefix, folder="."):
