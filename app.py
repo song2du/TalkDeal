@@ -70,6 +70,93 @@ NOTEBOOK_PATH = os.path.join("data", "TalkDeal_experiment.ipynb")
 # 노트북에서 시나리오 변수 추출
 scenarios = extract_scenarios_from_notebook(NOTEBOOK_PATH)
 
+# --- game_state.json에서 시나리오 정보 추출 함수 ---
+def extract_scenarios_from_game_state(game_state_dict):
+    """
+    game_state.json의 settings에서 시나리오 정보를 추출합니다.
+    """
+    try:
+        game_state = game_state_dict.get('game_state', [])
+        if not game_state:
+            return None
+        
+        # START 상태에서 settings 추출
+        start_state = None
+        for state in game_state:
+            if state.get('current_iteration') == 'START' and 'settings' in state:
+                start_state = state
+                break
+        
+        if not start_state:
+            return None
+        
+        settings = start_state.get('settings', {})
+        player_goals = settings.get('player_goals', [])
+        player_valuation = settings.get('player_valuation', [])
+        
+        # 판매자/구매자 정보 추출
+        seller_goal = None
+        buyer_goal = None
+        
+        for goal in player_goals:
+            goal_value = goal.get('_value', {}).get('_value', {})
+            goal_type = goal.get('_value', {}).get('_type', '')
+            if goal_type == 'seller_goal':
+                seller_goal = goal_value
+            elif goal_type == 'buyer_goal':
+                buyer_goal = goal_value
+        
+        # 물품 이름 찾기
+        item_name = None
+        seller_min = None
+        buyer_max = None
+        
+        if seller_goal:
+            valuation = seller_goal.get('_value', {})
+            for key, value in valuation.items():
+                if key != '원' and key != 'KRW' and isinstance(value, int) and value > 10000:
+                    item_name = key
+                    seller_min = value
+                    break
+        
+        if buyer_goal:
+            valuation = buyer_goal.get('_value', {})
+            for key, value in valuation.items():
+                if key != '원' and key != 'KRW' and isinstance(value, int) and value > 10000:
+                    buyer_max = value
+                    break
+        
+        # player_roles에서 시작 가격 추출 시도
+        player_roles = settings.get('player_roles', [])
+        seller_start = seller_min
+        buyer_start = buyer_max
+        
+        if player_roles and len(player_roles) >= 2:
+            # 판매자 역할에서 희망가 추출
+            seller_role = player_roles[0]
+            seller_start_match = re.search(r'(\d{5,})', seller_role)
+            if seller_start_match:
+                seller_start = int(seller_start_match.group(1))
+            
+            # 구매자 역할에서 희망가 추출
+            buyer_role = player_roles[1]
+            buyer_start_match = re.search(r'(\d{5,})', buyer_role)
+            if buyer_start_match:
+                buyer_start = int(buyer_start_match.group(1))
+        
+        if item_name and seller_min and buyer_max:
+            return {
+                'item_name': item_name,
+                'seller_min': seller_min,
+                'seller_start': seller_start or seller_min,
+                'buyer_max': buyer_max,
+                'buyer_start': buyer_start or buyer_max
+            }
+    except Exception as e:
+        pass
+    
+    return None
+
 # --- 최신 game_state.json 파일 찾기 함수 ---
 def find_latest_game_state():
     """
@@ -111,7 +198,7 @@ def load_negotiation_data(file_path):
     협상 데이터를 로드합니다. game_state.json 형식만 지원합니다.
     """
     if not file_path or not os.path.exists(file_path):
-        return None, None
+        return None, None, None
     
     try:
         with open(file_path, 'r', encoding='utf-8') as f:
@@ -119,15 +206,19 @@ def load_negotiation_data(file_path):
         
         # game_state.json 형식 (BuySellGame 구조)
         if isinstance(data, dict) and 'game_state' in data:
-            return convert_game_state_to_negotiation_data(data), 'game_state'
+            # 시나리오 정보 추출
+            game_scenarios = extract_scenarios_from_game_state(data)
+            negotiation_data = convert_game_state_to_negotiation_data(data)
+            return negotiation_data, 'game_state', game_scenarios
         
-        return None, None
+        return None, None, None
     except Exception as e:
-        return None, f"오류: {e}"
+        return None, f"오류: {e}", None
 
 def convert_game_state_to_negotiation_data(game_state_dict):
     """
     game_state.json 형식을 negotiation_result.json 형식으로 변환합니다.
+    실제 data 폴더의 game_state.json 구조에 맞게 데이터를 추출합니다.
     """
     negotiation_data = []
     game_state = game_state_dict.get('game_state', [])
@@ -142,6 +233,7 @@ def convert_game_state_to_negotiation_data(game_state_dict):
         elif 'BLUE' in agent_name or idx == 1:
             player_names[agent_name] = 'Buyer'
     
+    # game_state에서 실제 협상 메시지가 있는 상태만 추출
     for state in game_state:
         current_iteration = state.get('current_iteration')
         
@@ -149,66 +241,80 @@ def convert_game_state_to_negotiation_data(game_state_dict):
         if current_iteration in ['START', 'ABORTED', 'END']:
             continue
         
-        # current_iteration이 숫자가 아니면 제외
-        if not isinstance(current_iteration, (int, str)) or str(current_iteration) == 'None':
-            continue
-        
-        # player_public_answer_string이 없으면 제외
-        public_answer = state.get('player_public_answer_string', '')
-        if not public_answer:
-            continue
-        
-        # player_public_info_dict에서 정보 추출
-        public_info = state.get('player_public_info_dict', {})
-        message = public_info.get('message', '') if public_info else ''
-        
-        # 현재 플레이어 확인 (turn 값 기반)
-        turn = state.get('turn')
-        current_player = None
-        
-        # turn이 숫자인 경우만 처리
-        if isinstance(turn, int):
-            if turn == 0:
-                current_player = 'Seller'
-            elif turn == 1:
-                current_player = 'Buyer'
-        elif isinstance(turn, str):
-            if turn == '0':
-                current_player = 'Seller'
-            elif turn == '1':
-                current_player = 'Buyer'
-        
-        # turn이 None이거나 숫자가 아니면 current_iteration 기반으로 추정
-        if current_player is None:
-            try:
-                iter_num = int(current_iteration)
-                # 홀수면 Seller(0번), 짝수면 Buyer(1번) - 첫 턴이 1이므로
-                if iter_num % 2 == 1:
+        # player_complete_answer 확인 (실제 응답이 있는 경우)
+        complete_answer = state.get('player_complete_answer', '')
+        if complete_answer:
+            # player_public_info_dict에서 정보 추출
+            public_info = state.get('player_public_info_dict', {})
+            message = public_info.get('message', '') if public_info else ''
+            
+            # player_public_answer_string 확인
+            public_answer = state.get('player_public_answer_string', '')
+            
+            # 현재 플레이어 확인 (turn 값 기반)
+            turn = state.get('turn')
+            current_player = None
+            
+            # turn이 숫자인 경우만 처리
+            if isinstance(turn, int):
+                if turn == 0:
                     current_player = 'Seller'
-                else:
+                elif turn == 1:
                     current_player = 'Buyer'
-            except:
-                current_player = 'System'
-        
-        # 메시지 추출 (message 태그 우선, 없으면 public_answer 사용)
-        msg_content = message if message else public_answer
-        
-        if msg_content:
-            negotiation_data.append({
-                'role': current_player,
-                'msg': msg_content
-            })
+            elif isinstance(turn, str) and turn.isdigit():
+                if turn == '0':
+                    current_player = 'Seller'
+                elif turn == '1':
+                    current_player = 'Buyer'
+            
+            # turn이 None이거나 숫자가 아니면 current_iteration 기반으로 추정
+            if current_player is None:
+                try:
+                    iter_num = int(current_iteration)
+                    # 홀수면 Seller(0번), 짝수면 Buyer(1번) - 첫 턴이 1이므로
+                    if iter_num % 2 == 1:
+                        current_player = 'Seller'
+                    else:
+                        current_player = 'Buyer'
+                except:
+                    current_player = 'System'
+            
+            # 메시지 추출 우선순위: message 태그 > public_answer > complete_answer
+            msg_content = ''
+            if message:
+                msg_content = message
+            elif public_answer:
+                msg_content = public_answer
+            elif complete_answer:
+                # complete_answer에서 <message> 태그 추출 시도
+                message_match = re.search(r'<message>(.*?)</message>', complete_answer, re.DOTALL)
+                if message_match:
+                    msg_content = message_match.group(1).strip()
+                else:
+                    msg_content = complete_answer[:200]  # 너무 길면 잘라냄
+            
+            if msg_content:
+                negotiation_data.append({
+                    'role': current_player,
+                    'msg': msg_content
+                })
     
     return negotiation_data
 
 # 파일 자동 로드 로직 (temp_logs에서 최신 game_state.json 사용)
-loaded_data, data_type = load_negotiation_data(TARGET_FILE_PATH)
+loaded_data, data_type, game_scenarios = load_negotiation_data(TARGET_FILE_PATH)
+
+# game_state.json에서 추출한 시나리오 정보가 있으면 사용
+if game_scenarios:
+    scenarios.update(game_scenarios)
 
 if loaded_data:
     scenario_data = loaded_data
     st.sidebar.success(f"✅ 실험 데이터 로드 성공! ({data_type} 형식)")
     st.sidebar.caption(f"경로: {TARGET_FILE_PATH}")
     st.sidebar.info(f"총 {len(scenario_data)}개의 메시지를 불러왔습니다.")
+    if game_scenarios:
+        st.sidebar.success("✅ game_state.json에서 시나리오 정보 추출 완료!")
 elif data_type and data_type.startswith('오류'):
     st.sidebar.error(f"❌ JSON 파싱 오류: {data_type}")
 else:
