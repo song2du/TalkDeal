@@ -143,31 +143,60 @@ def convert_game_state_to_negotiation_data(game_state_dict):
             player_names[agent_name] = 'Buyer'
     
     for state in game_state:
-        if state.get('current_iteration') == 'START':
+        current_iteration = state.get('current_iteration')
+        
+        # START, ABORTED, END 상태는 제외
+        if current_iteration in ['START', 'ABORTED', 'END']:
             continue
         
-        # player_public_answer_string에서 메시지 추출
+        # current_iteration이 숫자가 아니면 제외
+        if not isinstance(current_iteration, (int, str)) or str(current_iteration) == 'None':
+            continue
+        
+        # player_public_answer_string이 없으면 제외
         public_answer = state.get('player_public_answer_string', '')
         if not public_answer:
             continue
         
         # player_public_info_dict에서 정보 추출
         public_info = state.get('player_public_info_dict', {})
-        message = public_info.get('message', '')
+        message = public_info.get('message', '') if public_info else ''
         
-        # 현재 플레이어 확인
+        # 현재 플레이어 확인 (turn 값 기반)
         turn = state.get('turn')
         current_player = None
-        if turn == 0 or turn == '0':
-            current_player = 'Seller'
-        elif turn == 1 or turn == '1':
-            current_player = 'Buyer'
         
-        # 메시지가 있으면 추가
-        if message or public_answer:
+        # turn이 숫자인 경우만 처리
+        if isinstance(turn, int):
+            if turn == 0:
+                current_player = 'Seller'
+            elif turn == 1:
+                current_player = 'Buyer'
+        elif isinstance(turn, str):
+            if turn == '0':
+                current_player = 'Seller'
+            elif turn == '1':
+                current_player = 'Buyer'
+        
+        # turn이 None이거나 숫자가 아니면 current_iteration 기반으로 추정
+        if current_player is None:
+            try:
+                iter_num = int(current_iteration)
+                # 홀수면 Seller(0번), 짝수면 Buyer(1번) - 첫 턴이 1이므로
+                if iter_num % 2 == 1:
+                    current_player = 'Seller'
+                else:
+                    current_player = 'Buyer'
+            except:
+                current_player = 'System'
+        
+        # 메시지 추출 (message 태그 우선, 없으면 public_answer 사용)
+        msg_content = message if message else public_answer
+        
+        if msg_content:
             negotiation_data.append({
-                'role': current_player or 'System',
-                'msg': message if message else public_answer
+                'role': current_player,
+                'msg': msg_content
             })
     
     return negotiation_data
