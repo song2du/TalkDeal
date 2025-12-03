@@ -70,6 +70,36 @@ NOTEBOOK_PATH = os.path.join("data", "TalkDeal_experiment.ipynb")
 # 노트북에서 시나리오 변수 추출
 scenarios = extract_scenarios_from_notebook(NOTEBOOK_PATH)
 
+# --- 최신 game_state.json 파일 찾기 함수 ---
+def find_latest_game_state():
+    """
+    data/temp_logs 폴더에서 가장 최근의 game_state.json 파일을 찾습니다.
+    """
+    temp_logs_dir = os.path.join("data", "temp_logs")
+    if not os.path.exists(temp_logs_dir):
+        return None
+    
+    latest_file = None
+    latest_time = 0
+    
+    # temp_logs 폴더 내의 모든 하위 폴더 검색
+    for folder_name in os.listdir(temp_logs_dir):
+        folder_path = os.path.join(temp_logs_dir, folder_name)
+        if os.path.isdir(folder_path):
+            game_state_path = os.path.join(folder_path, "game_state.json")
+            if os.path.exists(game_state_path):
+                # 폴더 이름이 타임스탬프인 경우 사용, 아니면 파일 수정 시간 사용
+                try:
+                    folder_time = int(folder_name)
+                except:
+                    folder_time = os.path.getmtime(game_state_path)
+                
+                if folder_time > latest_time:
+                    latest_time = folder_time
+                    latest_file = game_state_path
+    
+    return latest_file
+
 # 협상 결과 파일 경로 (여러 형식 지원)
 TARGET_FILE_PATH = os.path.join("data", "negotiation_result.json")
 
@@ -149,6 +179,14 @@ def convert_game_state_to_negotiation_data(game_state_dict):
 # 파일 자동 로드 로직
 loaded_data, data_type = load_negotiation_data(TARGET_FILE_PATH)
 
+# negotiation_result.json이 없으면 temp_logs에서 최신 game_state.json 찾기
+if not loaded_data:
+    latest_game_state = find_latest_game_state()
+    if latest_game_state:
+        loaded_data, data_type = load_negotiation_data(latest_game_state)
+        if loaded_data:
+            TARGET_FILE_PATH = latest_game_state  # 경로 업데이트
+
 if loaded_data:
     scenario_data = loaded_data
     st.sidebar.success(f"✅ 실험 데이터 로드 성공! ({data_type} 형식)")
@@ -159,7 +197,7 @@ elif data_type and data_type.startswith('오류'):
 else:
     st.sidebar.warning("⚠️ 데이터 파일을 찾을 수 없습니다.")
     st.sidebar.markdown(f"**경로 확인 필요:**\n`{TARGET_FILE_PATH}`")
-    st.sidebar.info("💡 Tip: 노트북에서 `json.dump`로 결과를 먼저 저장해주세요.")
+    st.sidebar.info("💡 Tip: 노트북에서 `json.dump`로 결과를 먼저 저장하거나, `data/temp_logs` 폴더에 game_state.json 파일이 있는지 확인해주세요.")
 
 # 노트북에서 불러온 시나리오 변수 표시
 st.sidebar.markdown("---")
