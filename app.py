@@ -333,6 +333,46 @@ def convert_game_state_to_negotiation_data(game_state_dict):
                     'msg': msg_content
                 })
     
+    # player_complete_answer가 없는 경우 players의 conversation에서 메시지 추출
+    if len(negotiation_data) == 0 and players:
+        for idx, player in enumerate(players):
+            agent_name = player.get('agent_name', '')
+            conversation = player.get('conversation', [])
+            
+            # 플레이어 역할 결정
+            if 'RED' in agent_name or idx == 0:
+                role = 'Seller'
+            elif 'BLUE' in agent_name or idx == 1:
+                role = 'Buyer'
+            else:
+                continue
+            
+            # conversation에서 assistant 메시지만 추출
+            for msg in conversation:
+                if msg.get('role') == 'assistant':
+                    content = msg.get('content', '')
+                    if content:
+                        # XML 태그에서 message 추출 시도
+                        try:
+                            parsed_message = get_tag_contents(content, MESSAGE_TAG)
+                            if parsed_message:
+                                negotiation_data.append({
+                                    'role': role,
+                                    'msg': parsed_message
+                                })
+                            else:
+                                # message 태그가 없으면 전체 내용 사용 (너무 길면 잘라냄)
+                                negotiation_data.append({
+                                    'role': role,
+                                    'msg': content[:500] if len(content) > 500 else content
+                                })
+                        except:
+                            # 파싱 실패 시 전체 내용 사용
+                            negotiation_data.append({
+                                'role': role,
+                                'msg': content[:500] if len(content) > 500 else content
+                            })
+    
     return negotiation_data
 
 # 파일 자동 로드 로직 (temp_logs에서 최신 game_state.json 사용)
