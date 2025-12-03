@@ -100,26 +100,22 @@ def find_latest_game_state():
     
     return latest_file
 
-# 협상 결과 파일 경로 (여러 형식 지원)
-TARGET_FILE_PATH = os.path.join("data", "negotiation_result.json")
+# 협상 결과 파일 경로 (temp_logs에서 game_state.json 사용)
+TARGET_FILE_PATH = find_latest_game_state()
 
 scenario_data = []
 
-# --- 협상 데이터 로드 함수 (여러 형식 지원) ---
+# --- 협상 데이터 로드 함수 (game_state.json 형식만 지원) ---
 def load_negotiation_data(file_path):
     """
-    협상 데이터를 로드합니다. negotiation_result.json 또는 game_state.json 형식을 지원합니다.
+    협상 데이터를 로드합니다. game_state.json 형식만 지원합니다.
     """
-    if not os.path.exists(file_path):
+    if not file_path or not os.path.exists(file_path):
         return None, None
     
     try:
         with open(file_path, 'r', encoding='utf-8') as f:
             data = json.load(f)
-        
-        # negotiation_result.json 형식 (간단한 리스트)
-        if isinstance(data, list) and len(data) > 0 and isinstance(data[0], dict) and 'role' in data[0]:
-            return data, 'negotiation_result'
         
         # game_state.json 형식 (BuySellGame 구조)
         if isinstance(data, dict) and 'game_state' in data:
@@ -176,16 +172,8 @@ def convert_game_state_to_negotiation_data(game_state_dict):
     
     return negotiation_data
 
-# 파일 자동 로드 로직
+# 파일 자동 로드 로직 (temp_logs에서 최신 game_state.json 사용)
 loaded_data, data_type = load_negotiation_data(TARGET_FILE_PATH)
-
-# negotiation_result.json이 없으면 temp_logs에서 최신 game_state.json 찾기
-if not loaded_data:
-    latest_game_state = find_latest_game_state()
-    if latest_game_state:
-        loaded_data, data_type = load_negotiation_data(latest_game_state)
-        if loaded_data:
-            TARGET_FILE_PATH = latest_game_state  # 경로 업데이트
 
 if loaded_data:
     scenario_data = loaded_data
@@ -196,8 +184,8 @@ elif data_type and data_type.startswith('오류'):
     st.sidebar.error(f"❌ JSON 파싱 오류: {data_type}")
 else:
     st.sidebar.warning("⚠️ 데이터 파일을 찾을 수 없습니다.")
-    st.sidebar.markdown(f"**경로 확인 필요:**\n`{TARGET_FILE_PATH}`")
-    st.sidebar.info("💡 Tip: 노트북에서 `json.dump`로 결과를 먼저 저장하거나, `data/temp_logs` 폴더에 game_state.json 파일이 있는지 확인해주세요.")
+    st.sidebar.markdown(f"**경로 확인 필요:**\n`data/temp_logs` 폴더에 game_state.json 파일이 있는지 확인해주세요.")
+    st.sidebar.info("💡 Tip: 협상 실행 후 `data/temp_logs` 폴더에 game_state.json 파일이 생성됩니다.")
 
 # 노트북에서 불러온 시나리오 변수 표시
 st.sidebar.markdown("---")
