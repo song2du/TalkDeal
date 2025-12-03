@@ -5,13 +5,28 @@ import os
 import nbformat
 import re
 import plotly.graph_objects as go
-from logic.negotiationarena.utils import extract_multiple_tags, get_tag_contents
-from logic.negotiationarena.constants import (
-    MESSAGE_TAG, 
-    PROPOSED_TRADE_TAG, 
-    PLAYER_ANSWER_TAG,
-    ACCEPTING_TAG
-)
+import copy
+
+# XML 태그 상수 정의 (logic.negotiationarena.constants와 동일)
+MESSAGE_TAG = "message"
+PROPOSED_TRADE_TAG = "newly proposed trade"
+PLAYER_ANSWER_TAG = "player answer"
+ACCEPTING_TAG = "ACCEPT"
+
+# --- XML 태그 파싱 함수 (utils.py의 함수를 직접 구현) ---
+def get_tag_indices(response, interest_tag):
+    """XML 태그의 시작과 끝 인덱스를 찾습니다."""
+    start_index = response.find(f"<{interest_tag}>")
+    end_index = response.find(f"</{interest_tag}>")
+    return start_index, end_index, len(f"<{interest_tag}>")
+
+def get_tag_contents(response, interest_tag):
+    """XML 태그의 내용을 추출합니다."""
+    start_index, end_index, length = get_tag_indices(response, interest_tag)
+    if start_index == -1 or end_index == -1:
+        return ""
+    contents = response[start_index + length : end_index].lstrip(" ").rstrip(" ")
+    return copy.deepcopy(contents)
 
 # --- 1. 페이지 기본 설정 ---
 st.set_page_config(layout="wide", page_title="톡딜(TalkDeal) - 협상 에이전트")
