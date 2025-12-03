@@ -384,11 +384,18 @@ if game_scenarios:
 
 if loaded_data:
     scenario_data = loaded_data
-    st.sidebar.success(f"✅ 실험 데이터 로드 성공! ({data_type} 형식)")
-    st.sidebar.caption(f"경로: {TARGET_FILE_PATH}")
-    st.sidebar.info(f"총 {len(scenario_data)}개의 메시지를 불러왔습니다.")
-    if game_scenarios:
-        st.sidebar.success("✅ game_state.json에서 시나리오 정보 추출 완료!")
+    if len(scenario_data) == 0:
+        st.sidebar.warning("⚠️ 데이터 파일은 찾았지만 협상 메시지가 없습니다.")
+        st.sidebar.caption(f"경로: {TARGET_FILE_PATH}")
+        st.sidebar.info("💡 이 파일은 협상이 중단되었거나 아직 시작되지 않았을 수 있습니다. 다른 협상 파일을 확인하거나 새로운 협상을 실행해주세요.")
+        if game_scenarios:
+            st.sidebar.success("✅ game_state.json에서 시나리오 정보는 추출되었습니다.")
+    else:
+        st.sidebar.success(f"✅ 실험 데이터 로드 성공! ({data_type} 형식)")
+        st.sidebar.caption(f"경로: {TARGET_FILE_PATH}")
+        st.sidebar.info(f"총 {len(scenario_data)}개의 메시지를 불러왔습니다.")
+        if game_scenarios:
+            st.sidebar.success("✅ game_state.json에서 시나리오 정보 추출 완료!")
 elif data_type and data_type.startswith('오류'):
     st.sidebar.error(f"❌ JSON 파싱 오류: {data_type}")
 else:
