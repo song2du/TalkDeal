@@ -64,30 +64,98 @@ def extract_scenarios_from_notebook(notebook_path):
             'buyer_start': 200000
         }
 
-# 노트북 파일 경로
-NOTEBOOK_PATH = r"C:\Users\PC\.gemini\antigravity\scratch\TalkDeal\data\TalkDeal_experiment.ipynb"
+# 노트북 파일 경로 (상대 경로 사용)
+NOTEBOOK_PATH = os.path.join("data", "TalkDeal_experiment.ipynb")
 
 # 노트북에서 시나리오 변수 추출
 scenarios = extract_scenarios_from_notebook(NOTEBOOK_PATH)
 
-# 요청하신 노트북 파일이 있는 폴더 내의 json 파일을 타겟으로 설정
-TARGET_FILE_PATH = r"C:\Users\PC\.gemini\antigravity\scratch\TalkDeal\data\negotiation_result.json"
+# 협상 결과 파일 경로 (여러 형식 지원)
+TARGET_FILE_PATH = os.path.join("data", "negotiation_result.json")
 
 scenario_data = []
 
-# 파일 자동 로드 로직
-if os.path.exists(TARGET_FILE_PATH):
+# --- 협상 데이터 로드 함수 (여러 형식 지원) ---
+def load_negotiation_data(file_path):
+    """
+    협상 데이터를 로드합니다. negotiation_result.json 또는 game_state.json 형식을 지원합니다.
+    """
+    if not os.path.exists(file_path):
+        return None, None
+    
     try:
-        with open(TARGET_FILE_PATH, 'r', encoding='utf-8') as f:
-            scenario_data = json.load(f)
+        with open(file_path, 'r', encoding='utf-8') as f:
+            data = json.load(f)
         
-        # 데이터 미리보기 (선택사항)
-        st.sidebar.success("✅ 실험 데이터 로드 성공!")
-        st.sidebar.caption(f"경로: {TARGET_FILE_PATH}")
-        st.sidebar.info(f"총 {len(scenario_data)}개의 메시지를 불러왔습니다.")
+        # negotiation_result.json 형식 (간단한 리스트)
+        if isinstance(data, list) and len(data) > 0 and isinstance(data[0], dict) and 'role' in data[0]:
+            return data, 'negotiation_result'
         
+        # game_state.json 형식 (BuySellGame 구조)
+        if isinstance(data, dict) and 'game_state' in data:
+            return convert_game_state_to_negotiation_data(data), 'game_state'
+        
+        return None, None
     except Exception as e:
-        st.sidebar.error(f"❌ JSON 파싱 오류: {e}")
+        return None, f"오류: {e}"
+
+def convert_game_state_to_negotiation_data(game_state_dict):
+    """
+    game_state.json 형식을 negotiation_result.json 형식으로 변환합니다.
+    """
+    negotiation_data = []
+    game_state = game_state_dict.get('game_state', [])
+    players = game_state_dict.get('players', [])
+    
+    # 플레이어 이름 매핑
+    player_names = {}
+    for idx, player in enumerate(players):
+        agent_name = player.get('agent_name', '')
+        if 'RED' in agent_name or idx == 0:
+            player_names[agent_name] = 'Seller'
+        elif 'BLUE' in agent_name or idx == 1:
+            player_names[agent_name] = 'Buyer'
+    
+    for state in game_state:
+        if state.get('current_iteration') == 'START':
+            continue
+        
+        # player_public_answer_string에서 메시지 추출
+        public_answer = state.get('player_public_answer_string', '')
+        if not public_answer:
+            continue
+        
+        # player_public_info_dict에서 정보 추출
+        public_info = state.get('player_public_info_dict', {})
+        message = public_info.get('message', '')
+        
+        # 현재 플레이어 확인
+        turn = state.get('turn')
+        current_player = None
+        if turn == 0 or turn == '0':
+            current_player = 'Seller'
+        elif turn == 1 or turn == '1':
+            current_player = 'Buyer'
+        
+        # 메시지가 있으면 추가
+        if message or public_answer:
+            negotiation_data.append({
+                'role': current_player or 'System',
+                'msg': message if message else public_answer
+            })
+    
+    return negotiation_data
+
+# 파일 자동 로드 로직
+loaded_data, data_type = load_negotiation_data(TARGET_FILE_PATH)
+
+if loaded_data:
+    scenario_data = loaded_data
+    st.sidebar.success(f"✅ 실험 데이터 로드 성공! ({data_type} 형식)")
+    st.sidebar.caption(f"경로: {TARGET_FILE_PATH}")
+    st.sidebar.info(f"총 {len(scenario_data)}개의 메시지를 불러왔습니다.")
+elif data_type and data_type.startswith('오류'):
+    st.sidebar.error(f"❌ JSON 파싱 오류: {data_type}")
 else:
     st.sidebar.warning("⚠️ 데이터 파일을 찾을 수 없습니다.")
     st.sidebar.markdown(f"**경로 확인 필요:**\n`{TARGET_FILE_PATH}`")
@@ -272,11 +340,13 @@ def extract_prices_from_negotiation(negotiation_data, scenarios):
     buyer_prices = []
     final_price = None
     round_num = 0
+    last_offer_price = None
     
     # 가격 추출을 위한 정규표현식 패턴들
     # "원: 265000", "KRW: 265000", "Gives 원: 265000", "Player BLUE Gives 원: 265000" 등의 패턴
     price_patterns = [
         r'Gives\s+(?:원|KRW)[:\s]+(\d+)',  # "Gives 원: 265000" 형식
+        r'Player\s+\w+\s+Gives\s+(?:원|KRW)[:\s]+(\d+)',  # "Player BLUE Gives 원: 265000" 형식
         r'(?:원|KRW)[:\s]+(\d+)',  # "원: 265000" 형식
         r'(\d{5,})\s*원',  # "265000원" 형식
         r'(\d{1,3}(?:,\d{3})*)\s*원',  # "265,000원" 형식 (콤마 포함)
@@ -286,17 +356,44 @@ def extract_prices_from_negotiation(negotiation_data, scenarios):
         msg = str(msg_data.get('msg', ''))
         role = msg_data.get('role', '')
         
-        # 가격 추출 시도
+        # PROPOSED_TRADE 태그에서 가격 추출 시도
         price = None
-        for pattern in price_patterns:
-            match = re.search(pattern, msg)
-            if match:
-                try:
-                    price_str = match.group(1).replace(',', '')  # 콤마 제거
-                    price = int(price_str)
-                    break
-                except:
-                    continue
+        
+        # <newly proposed trade> 태그에서 가격 추출
+        trade_match = re.search(r'<newly proposed trade>(.*?)</newly proposed trade>', msg, re.DOTALL | re.IGNORECASE)
+        if trade_match:
+            trade_content = trade_match.group(1).strip()
+            if 'NONE' not in trade_content.upper():
+                # "Player RED Gives 중고 아이폰 12 미니: 1| Player BLUE Gives 원: 265000" 형식
+                for pattern in price_patterns:
+                    match = re.search(pattern, trade_content)
+                    if match:
+                        try:
+                            price_str = match.group(1).replace(',', '')  # 콤마 제거
+                            price = int(price_str)
+                            # 너무 작은 숫자는 제외 (가격은 보통 5자리 이상)
+                            if price >= 10000:
+                                break
+                            else:
+                                price = None
+                        except:
+                            continue
+        
+        # 태그에서 찾지 못한 경우 전체 메시지에서 추출
+        if price is None:
+            for pattern in price_patterns:
+                match = re.search(pattern, msg)
+                if match:
+                    try:
+                        price_str = match.group(1).replace(',', '')  # 콤마 제거
+                        price = int(price_str)
+                        # 너무 작은 숫자는 제외 (가격은 보통 5자리 이상)
+                        if price < 10000:
+                            price = None
+                            continue
+                        break
+                    except:
+                        continue
         
         # 숫자만 있는 경우도 시도 (큰 숫자만, 5자리 이상)
         if price is None:
@@ -306,23 +403,29 @@ def extract_prices_from_negotiation(negotiation_data, scenarios):
             if numbers:
                 try:
                     # 가장 큰 숫자를 가격으로 간주 (단, 너무 큰 숫자는 제외)
-                    candidate_prices = [int(n) for n in numbers if int(n) < 10000000]  # 1천만원 이하만
+                    candidate_prices = [int(n) for n in numbers if 10000 <= int(n) < 10000000]  # 1만원~1천만원
                     if candidate_prices:
                         price = max(candidate_prices)
                 except:
                     pass
         
         if price is not None:
+            # 역할에 따라 가격 추가
             if role == 'Seller':
                 seller_prices.append((round_num, price))
+                last_offer_price = price
                 round_num += 0.5  # 판매자와 구매자 사이에 간격
             elif role == 'Buyer':
                 buyer_prices.append((round_num, price))
+                last_offer_price = price
                 round_num += 0.5
         
         # ACCEPT 메시지에서 최종 가격 확인
-        if 'ACCEPT' in msg.upper() and price is not None:
-            final_price = price
+        if 'ACCEPT' in msg.upper():
+            if last_offer_price is not None:
+                final_price = last_offer_price
+            elif price is not None:
+                final_price = price
     
     # 최종 가격이 없으면 마지막 제안 가격 사용
     if final_price is None:
@@ -335,7 +438,7 @@ def extract_prices_from_negotiation(negotiation_data, scenarios):
         'seller_prices': seller_prices,
         'buyer_prices': buyer_prices,
         'final_price': final_price,
-        'rounds': int(round_num) + 1
+        'rounds': max(int(round_num) + 1, 1)
     }
 
 # --- 3-2. ZOPA 협상 그래프 생성 함수 ---
