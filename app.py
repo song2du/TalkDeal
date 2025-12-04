@@ -5,6 +5,28 @@ import os
 import nbformat
 import re
 import plotly.graph_objects as go
+import copy
+
+# XML 태그 상수 정의 (logic.negotiationarena.constants와 동일)
+MESSAGE_TAG = "message"
+PROPOSED_TRADE_TAG = "newly proposed trade"
+PLAYER_ANSWER_TAG = "player answer"
+ACCEPTING_TAG = "ACCEPT"
+
+# --- XML 태그 파싱 함수 (utils.py의 함수를 직접 구현) ---
+def get_tag_indices(response, interest_tag):
+    """XML 태그의 시작과 끝 인덱스를 찾습니다."""
+    start_index = response.find(f"<{interest_tag}>")
+    end_index = response.find(f"</{interest_tag}>")
+    return start_index, end_index, len(f"<{interest_tag}>")
+
+def get_tag_contents(response, interest_tag):
+    """XML 태그의 내용을 추출합니다."""
+    start_index, end_index, length = get_tag_indices(response, interest_tag)
+    if start_index == -1 or end_index == -1:
+        return ""
+    contents = response[start_index + length : end_index].lstrip(" ").rstrip(" ")
+    return copy.deepcopy(contents)
 
 # --- 1. 페이지 기본 설정 ---
 st.set_page_config(layout="wide", page_title="톡딜(TalkDeal) - 협상 에이전트")
@@ -279,18 +301,30 @@ def convert_game_state_to_negotiation_data(game_state_dict):
                 except:
                     current_player = 'System'
             
-            # 메시지 추출 우선순위: message 태그 > public_answer > complete_answer
+            # 메시지 추출 우선순위: message 태그 > public_answer > complete_answer (XML 파싱 사용)
             msg_content = ''
             if message:
                 msg_content = message
             elif public_answer:
-                msg_content = public_answer
+                # public_answer에서 XML 태그 파싱 시도
+                try:
+                    parsed_message = get_tag_contents(public_answer, MESSAGE_TAG)
+                    if parsed_message:
+                        msg_content = parsed_message
+                    else:
+                        msg_content = public_answer
+                except:
+                    msg_content = public_answer
             elif complete_answer:
-                # complete_answer에서 <message> 태그 추출 시도
-                message_match = re.search(r'<message>(.*?)</message>', complete_answer, re.DOTALL)
-                if message_match:
-                    msg_content = message_match.group(1).strip()
-                else:
+                # complete_answer에서 XML 태그 파싱 시도
+                try:
+                    parsed_message = get_tag_contents(complete_answer, MESSAGE_TAG)
+                    if parsed_message:
+                        msg_content = parsed_message
+                    else:
+                        # message 태그가 없으면 전체 내용 사용 (너무 길면 잘라냄)
+                        msg_content = complete_answer[:200]
+                except:
                     msg_content = complete_answer[:200]  # 너무 길면 잘라냄
             
             if msg_content:
@@ -298,6 +332,46 @@ def convert_game_state_to_negotiation_data(game_state_dict):
                     'role': current_player,
                     'msg': msg_content
                 })
+    
+    # player_complete_answer가 없는 경우 players의 conversation에서 메시지 추출
+    if len(negotiation_data) == 0 and players:
+        for idx, player in enumerate(players):
+            agent_name = player.get('agent_name', '')
+            conversation = player.get('conversation', [])
+            
+            # 플레이어 역할 결정
+            if 'RED' in agent_name or idx == 0:
+                role = 'Seller'
+            elif 'BLUE' in agent_name or idx == 1:
+                role = 'Buyer'
+            else:
+                continue
+            
+            # conversation에서 assistant 메시지만 추출
+            for msg in conversation:
+                if msg.get('role') == 'assistant':
+                    content = msg.get('content', '')
+                    if content:
+                        # XML 태그에서 message 추출 시도
+                        try:
+                            parsed_message = get_tag_contents(content, MESSAGE_TAG)
+                            if parsed_message:
+                                negotiation_data.append({
+                                    'role': role,
+                                    'msg': parsed_message
+                                })
+                            else:
+                                # message 태그가 없으면 전체 내용 사용 (너무 길면 잘라냄)
+                                negotiation_data.append({
+                                    'role': role,
+                                    'msg': content[:500] if len(content) > 500 else content
+                                })
+                        except:
+                            # 파싱 실패 시 전체 내용 사용
+                            negotiation_data.append({
+                                'role': role,
+                                'msg': content[:500] if len(content) > 500 else content
+                            })
     
     return negotiation_data
 
@@ -310,11 +384,18 @@ if game_scenarios:
 
 if loaded_data:
     scenario_data = loaded_data
-    st.sidebar.success(f"✅ 실험 데이터 로드 성공! ({data_type} 형식)")
-    st.sidebar.caption(f"경로: {TARGET_FILE_PATH}")
-    st.sidebar.info(f"총 {len(scenario_data)}개의 메시지를 불러왔습니다.")
-    if game_scenarios:
-        st.sidebar.success("✅ game_state.json에서 시나리오 정보 추출 완료!")
+    if len(scenario_data) == 0:
+        st.sidebar.warning("⚠️ 데이터 파일은 찾았지만 협상 메시지가 없습니다.")
+        st.sidebar.caption(f"경로: {TARGET_FILE_PATH}")
+        st.sidebar.info("💡 이 파일은 협상이 중단되었거나 아직 시작되지 않았을 수 있습니다. 다른 협상 파일을 확인하거나 새로운 협상을 실행해주세요.")
+        if game_scenarios:
+            st.sidebar.success("✅ game_state.json에서 시나리오 정보는 추출되었습니다.")
+    else:
+        st.sidebar.success(f"✅ 실험 데이터 로드 성공! ({data_type} 형식)")
+        st.sidebar.caption(f"경로: {TARGET_FILE_PATH}")
+        st.sidebar.info(f"총 {len(scenario_data)}개의 메시지를 불러왔습니다.")
+        if game_scenarios:
+            st.sidebar.success("✅ game_state.json에서 시나리오 정보 추출 완료!")
 elif data_type and data_type.startswith('오류'):
     st.sidebar.error(f"❌ JSON 파싱 오류: {data_type}")
 else:
@@ -517,14 +598,13 @@ def extract_prices_from_negotiation(negotiation_data, scenarios):
         msg = str(msg_data.get('msg', ''))
         role = msg_data.get('role', '')
         
-        # PROPOSED_TRADE 태그에서 가격 추출 시도
+        # PROPOSED_TRADE 태그에서 가격 추출 시도 (XML 파싱 사용)
         price = None
         
-        # <newly proposed trade> 태그에서 가격 추출
-        trade_match = re.search(r'<newly proposed trade>(.*?)</newly proposed trade>', msg, re.DOTALL | re.IGNORECASE)
-        if trade_match:
-            trade_content = trade_match.group(1).strip()
-            if 'NONE' not in trade_content.upper():
+        # <newly proposed trade> 태그에서 가격 추출 (XML 파싱)
+        try:
+            trade_content = get_tag_contents(msg, PROPOSED_TRADE_TAG)
+            if trade_content and 'NONE' not in trade_content.upper():
                 # "Player RED Gives 중고 아이폰 12 미니: 1| Player BLUE Gives 원: 265000" 형식
                 for pattern in price_patterns:
                     match = re.search(pattern, trade_content)
@@ -539,6 +619,24 @@ def extract_prices_from_negotiation(negotiation_data, scenarios):
                                 price = None
                         except:
                             continue
+        except:
+            # XML 파싱 실패 시 정규표현식으로 폴백
+            trade_match = re.search(r'<newly proposed trade>(.*?)</newly proposed trade>', msg, re.DOTALL | re.IGNORECASE)
+            if trade_match:
+                trade_content = trade_match.group(1).strip()
+                if 'NONE' not in trade_content.upper():
+                    for pattern in price_patterns:
+                        match = re.search(pattern, trade_content)
+                        if match:
+                            try:
+                                price_str = match.group(1).replace(',', '')
+                                price = int(price_str)
+                                if price >= 10000:
+                                    break
+                                else:
+                                    price = None
+                            except:
+                                continue
         
         # 태그에서 찾지 못한 경우 전체 메시지에서 추출
         if price is None:
@@ -581,12 +679,21 @@ def extract_prices_from_negotiation(negotiation_data, scenarios):
                 last_offer_price = price
                 round_num += 0.5
         
-        # ACCEPT 메시지에서 최종 가격 확인
-        if 'ACCEPT' in msg.upper():
-            if last_offer_price is not None:
-                final_price = last_offer_price
-            elif price is not None:
-                final_price = price
+        # ACCEPT 메시지에서 최종 가격 확인 (XML 파싱으로 ACCEPT 확인)
+        try:
+            player_answer = get_tag_contents(msg, PLAYER_ANSWER_TAG)
+            if player_answer and ACCEPTING_TAG in player_answer.upper():
+                if last_offer_price is not None:
+                    final_price = last_offer_price
+                elif price is not None:
+                    final_price = price
+        except:
+            # XML 파싱 실패 시 문자열 검색으로 폴백
+            if 'ACCEPT' in msg.upper():
+                if last_offer_price is not None:
+                    final_price = last_offer_price
+                elif price is not None:
+                    final_price = price
     
     # 최종 가격이 없으면 마지막 제안 가격 사용
     if final_price is None:
