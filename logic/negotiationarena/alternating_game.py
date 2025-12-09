@@ -245,17 +245,28 @@ class AlternatingGame(Game):
             # turn = state['turn']
             if state["current_iteration"] == "END":
                 continue
+            
+            # Prepare data list starting with common fields
             data = [
-                "Current Iteration: {}".format(state["current_iteration"]),
-                "Turn: {}".format(state["turn"]),
-                *[
-                    "{}: {}".format(k, v)
-                    for k, v in {
-                        **state["player_public_info_dict"],
-                        **state["player_private_info_dict"],
-                    }.items()
-                ],
+                "Current Iteration: {}".format(state.get("current_iteration", "Unknown")),
+                "Turn: {}".format(state.get("turn", "Unknown")),
             ]
+
+            # Safely merge public and private info dicts if they exist
+            info_dict = {}
+            if "player_public_info_dict" in state:
+                info_dict.update(state["player_public_info_dict"])
+            if "player_private_info_dict" in state:
+                info_dict.update(state["player_private_info_dict"])
+
+            # Add other known fields if present (like failure reasons)
+            for k, v in state.items():
+                if k not in ["current_iteration", "turn", "player_public_info_dict", "player_private_info_dict", "player_state"]:
+                    info_dict[k] = v
+
+            # Append info items to data
+            data.extend(["{}: {}".format(k, v) for k, v in info_dict.items()])
+
             log_str += "\n".join(data)
             log_str += "\n\n"
 
