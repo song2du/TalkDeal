@@ -1,6 +1,6 @@
 import os
 import copy
-from logic.negotiationarena.agents import ChatGPTAgent, ClaudeAgent
+from logic.negotiationarena.agents import ChatGPTAgent
 
 
 def extract_multiple_tags(response, interest_tags):
@@ -22,10 +22,6 @@ def factory_agent(name, agent_name):
     """
     if name == "gpt-4":
         return ChatGPTAgent(agent_name=agent_name, model="gpt-4-1106-preview")
-    elif name == "claude-2":
-        return ClaudeAgent(agent_name=agent_name, model="claude-2")
-    elif name == "claude-2.1":
-        return ClaudeAgent(agent_name=agent_name, model="claude-2.1")
     elif name == "gpt-3.5":
         return ChatGPTAgent(agent_name=agent_name, model="gpt-3.5-turbo-1106")
 
