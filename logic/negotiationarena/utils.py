@@ -1,6 +1,6 @@
 import os
 import copy
-from logic.negotiationarena.agents import KananaAgent, ClaudeAgent
+from logic.negotiationarena.agents import ChatGPTAgent
 
 
 def extract_multiple_tags(response, interest_tags):
@@ -20,8 +20,10 @@ def factory_agent(name, agent_name):
     :param agent_name:
     :return:
     """
-    # Default to KananaAgent for any name
-    return KananaAgent(agent_name=agent_name)
+    if name == "gpt-4":
+        return ChatGPTAgent(agent_name=agent_name, model="gpt-4-1106-preview")
+    elif name == "gpt-3.5":
+        return ChatGPTAgent(agent_name=agent_name, model="gpt-3.5-turbo-1106")
 
 
 def get_tag_contents(response, interest_tag):
