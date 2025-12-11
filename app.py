@@ -35,9 +35,9 @@ st.set_page_config(layout="wide", page_title="톡딜(TalkDeal) - 협상 에이�
 scenarios = {
     'item_name': '아이폰 12 Mini',
     'seller_min': 250000,
-    'seller_start': 300000,
+    'seller_start': 320000,
     'buyer_max': 300000,
-    'buyer_start': 200000
+    'buyer_start': 230000
 }
 
 # --- 2. 카카오톡 스타일 CSS (기존 유지) ---
@@ -595,29 +595,24 @@ if streaming_available:
         st.session_state.form_key = "negotiation_form_main"
     with st.form(st.session_state.form_key):
         
+        # 물품 정보 (상단 전체 너비)
+        st.markdown("**📦 물품 정보**")
+        item_name = st.text_input("물품명", value=scenarios.get("item_name", "아이폰 12 Mini"))
+        
+        st.markdown("---")
+        
+        # 판매자/구매자 조건 (같은 높이 2열)
         col1, col2 = st.columns(2)
         
         with col1:
-            st.markdown("**📦 물품 정보**")
-            item_name = st.text_input("물품명", value=scenarios.get("item_name", "아이폰 12 Mini"))
-            
             st.markdown("**🦁 판매자 조건**")
             seller_start = st.number_input("최초 제시가 (원)", value=scenarios.get("seller_start", 300000), step=10000)
             seller_min = st.number_input("마지노선 (원)", value=scenarios.get("seller_min", 250000), step=10000)
         
         with col2:
-            st.markdown("**💰 ZOPA 설정**")
-            st.info(f"ZOPA = 마지노선 ~ 최대 예산")
-            
             st.markdown("**🐰 구매자 조건**")
-            buyer_start = st.number_input("최초 제시가 (원)", value=scenarios.get("buyer_start", 200000), step=10000)
+            buyer_start = st.number_input("최초 제시가 (원)", value=scenarios.get("buyer_start", 200000), step=10000, key="buyer_start_input")
             buyer_max = st.number_input("최대 예산 (원)", value=scenarios.get("buyer_max", 300000), step=10000)
-        
-        # ZOPA 유효성 검사
-        if seller_min > buyer_max:
-            st.warning("⚠️ 마지노선이 최대 예산보다 높습니다. ZOPA가 존재하지 않아 협상이 불가능합니다!")
-        else:
-            st.success(f"✅ ZOPA 범위: {seller_min:,}원 ~ {buyer_max:,}원 (크기: {buyer_max - seller_min:,}원)")
         
         submitted = st.form_submit_button("🎯 협상 시작!", use_container_width=True)
     
@@ -629,13 +624,25 @@ if streaming_available:
             st.markdown("---")
             st.markdown("### 💬 실시간 협상 진행")
             
-            # 채팅 컨테이너
-            chat_container = st.empty()
+            # 채팅과 그래프를 나란히 배치
+            chat_col, graph_col = st.columns([1, 1])
+            
+            with chat_col:
+                chat_container = st.empty()
+            
+            with graph_col:
+                st.markdown("##### 📈 협상 가격 변화")
+                graph_container = st.empty()
+            
             status_container = st.empty()
             result_container = st.empty()
             
             messages = []
             final_result = None
+            
+            # 실시간 가격 추적용 리스트
+            realtime_prices = []  # [(step, price, role), ...]
+            step_counter = 0
             
             # 시작 메시지
             status_container.info("🔄 협상을 시작합니다... Kanana AI가 생각 중입니다.")
@@ -672,6 +679,15 @@ if streaming_available:
                         price = turn_result.get("price")
                         action = turn_result.get("action", "")
                         reason = turn_result.get("reason", "")
+                        
+                        # 실시간 가격 추적 (왕복 기준: 판매자 제안 시 새 라운드 시작)
+                        if price:
+                            if player == "Seller":
+                                step_counter += 1
+                            current_round = step_counter if step_counter > 0 else 1
+                            # 같은 라운드 내에서 판매자(왼쪽)/구매자(오른쪽) 구분
+                            x_pos = current_round - 0.2 if player == "Seller" else current_round + 0.2
+                            realtime_prices.append((x_pos, price, player, current_round))
                         
                         # 메시지 포맷팅
                         if price:
@@ -729,6 +745,92 @@ if streaming_available:
                     html_parts.append('</div>')
                     
                     chat_container.markdown("".join(html_parts), unsafe_allow_html=True)
+                    
+                    # 실시간 그래프 업데이트
+                    if realtime_prices:
+                        # 실시간 그래프 생성
+                        rt_fig = go.Figure()
+                        
+                        # 데이터 분리
+                        seller_x = [p[0] for p in realtime_prices if p[2] == "Seller"]
+                        seller_y = [p[1] for p in realtime_prices if p[2] == "Seller"]
+                        buyer_x = [p[0] for p in realtime_prices if p[2] == "Buyer"]
+                        buyer_y = [p[1] for p in realtime_prices if p[2] == "Buyer"]
+                        
+                        # 전체 라인 (연결)
+                        all_x = [p[0] for p in realtime_prices]
+                        all_y = [p[1] for p in realtime_prices]
+                        
+                        x_max = max(all_x) if all_x else 1
+                        
+                        # ZOPA 영역 표시 (배경)
+                        rt_fig.add_shape(
+                            type="rect",
+                            x0=0.5, y0=seller_min, x1=x_max + 0.5, y1=buyer_max,
+                            fillcolor="#EBF5EB",  # 연한 녹색
+                            opacity=0.5,
+                            layer="below",
+                            line_width=0,
+                        )
+                        
+                        # ZOPA 경계선
+                        rt_fig.add_hline(y=seller_min, line_width=1, line_dash="dash", line_color="green", opacity=0.5,
+                                        annotation_text=f"판매자 마지노선: {seller_min:,}원", annotation_position="left")
+                        rt_fig.add_hline(y=buyer_max, line_width=1, line_dash="dash", line_color="green", opacity=0.5,
+                                        annotation_text=f"구매자 최대예산: {buyer_max:,}원", annotation_position="left")
+                        
+                        rt_fig.add_trace(go.Scatter(
+                            x=all_x, y=all_y,
+                            mode='lines',
+                            line=dict(color='#A9A9A9', width=2, dash='dot'),
+                            name='협상 흐름',
+                            showlegend=False
+                        ))
+                        
+                        # 판매자 점
+                        if seller_x:
+                            rt_fig.add_trace(go.Scatter(
+                                x=seller_x, y=seller_y,
+                                mode='markers+text',
+                                marker=dict(size=14, color='#FF4B4B', symbol='circle'),
+                                text=[f'{p:,}' for p in seller_y],
+                                textposition='top center',
+                                name='🦁 판매자'
+                            ))
+                        
+                        # 구매자 점
+                        if buyer_x:
+                            rt_fig.add_trace(go.Scatter(
+                                x=buyer_x, y=buyer_y,
+                                mode='markers+text',
+                                marker=dict(size=14, color='#1E90FF', symbol='circle'),
+                                text=[f'{p:,}' for p in buyer_y],
+                                textposition='bottom center',
+                                name='🐰 구매자'
+                            ))
+                        
+                        # 라운드 목록 (정수만)
+                        round_vals = sorted(set([p[3] for p in realtime_prices]))
+                        max_round = max(round_vals) if round_vals else 1
+                        
+                        rt_fig.update_layout(
+                            xaxis_title="협상 라운드 (왕복)",
+                            yaxis_title="가격 (원)",
+                            xaxis=dict(
+                                tickmode='array',
+                                tickvals=round_vals,
+                                ticktext=[f"R{r}" for r in round_vals],
+                                range=[0.5, max_round + 0.5],
+                                showgrid=False
+                            ),
+                            yaxis=dict(showgrid=True, gridcolor='#f0f0f0'),
+                            plot_bgcolor='white',
+                            legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="right", x=1),
+                            margin=dict(l=20, r=20, t=40, b=20),
+                            height=350
+                        )
+                        
+                        graph_container.plotly_chart(rt_fig, use_container_width=True, key=f"rt_graph_{len(realtime_prices)}")
                 
                 status_container.empty()
                 
