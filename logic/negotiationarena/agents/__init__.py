@@ -1,2 +1,2 @@
 from .chatgpt import ChatGPTAgent
-from .kanana import KananaAgent
+from .claude import ClaudeAgent

@@ -1,5 +1,4 @@
 import copy
-from openai import OpenAI
 import os
 
 import os
@@ -30,9 +29,10 @@ class ChatGPTAgent(Agent):
             if seed is None
             else seed
         )
-        self.client = OpenAI(api_key=os.environ.get("OPENAI_API_KEY"))
+        # self.client = OpenAI(api_key=os.environ.get("OPENAI_API_KEY")) # REMOVED
         self.temperature = temperature
         self.max_tokens = max_tokens
+        print(f"[{agent_name}] WARNING: ChatGPTAgent is initialized but OpenAI integration is DISABLED.")
 
     def init_agent(self, system_prompt, role):
         if AGENT_ONE in self.agent_name:
@@ -60,21 +60,22 @@ class ChatGPTAgent(Agent):
         result = cls.__new__(cls)
         memo[id(self)] = result
         for k, v in self.__dict__.items():
-            if k == "client" and not isinstance(v, str):
-                v = v.__class__.__name__
+            # if k == "client" and not isinstance(v, str):
+            #     v = v.__class__.__name__
             setattr(result, k, deepcopy(v, memo))
         return result
 
     def chat(self):
-        chat = self.client.chat.completions.create(
-            model=self.model,
-            messages=self.conversation,
-            temperature=self.temperature,
-            max_tokens=self.max_tokens,
-            seed=self.seed,
-        )
+        # chat = self.client.chat.completions.create(
+        #     model=self.model,
+        #     messages=self.conversation,
+        #     temperature=self.temperature,
+        #     max_tokens=self.max_tokens,
+        #     seed=self.seed,
+        # )
 
-        return chat.choices[0].message.content
+        # return chat.choices[0].message.content
+        raise NotImplementedError("OpenAI API has been disabled in this project. Please use KananaAgent.")
 
     def update_conversation_tracking(self, role, message):
         self.conversation.append({"role": role, "content": message})
