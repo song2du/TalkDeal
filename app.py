@@ -590,7 +590,10 @@ except ImportError as e:
     st.error(f"스트리밍 모듈 로드 실패: {e}")
 
 if streaming_available:
-    with st.form("negotiation_form"):
+    # 고유한 폼 키 생성 (중복 폼 에러 방지)
+    if "form_key" not in st.session_state:
+        st.session_state.form_key = "negotiation_form_main"
+    with st.form(st.session_state.form_key):
         
         col1, col2 = st.columns(2)
         
