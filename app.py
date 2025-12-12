@@ -319,8 +319,8 @@ def extract_prices_from_negotiation(negotiation_data, scenario_info, actual_fina
     """
     협상 메시지에서 가격 정보를 추출합니다.
     반환값: {
-        'seller_prices': [(round, price), ...],
-        'buyer_prices': [(round, price), ...],
+        'seller_prices': [(round, price, turn), ...],
+        'buyer_prices': [(round, price, turn), ...],
         'final_price': price or None,
         'rounds': total_rounds
     }
@@ -330,20 +330,32 @@ def extract_prices_from_negotiation(negotiation_data, scenario_info, actual_fina
     final_price = None
     round_num = 0
     last_offer_price = None
+    turn_counter = 0  # 턴 카운터 추가
     
     # 가격 추출을 위한 정규표현식 패턴들
     # "원: 265000", "KRW: 265000", "Gives 원: 265000", "Player BLUE Gives 원: 265000" 등의 패턴
     price_patterns = [
-        r'Gives\s+(?:원|KRW)[:\s]+(\d+)',  # "Gives 원: 265000" 형식
-        r'Player\s+\w+\s+Gives\s+(?:원|KRW)[:\s]+(\d+)',  # "Player BLUE Gives 원: 265000" 형식
-        r'(?:원|KRW)[:\s]+(\d+)',  # "원: 265000" 형식
-        r'(\d{5,})\s*원',  # "265000원" 형식
-        r'(\d{1,3}(?:,\d{3})*)\s*원',  # "265,000원" 형식 (콤마 포함)
+        # 높은 우선순위: 제안/거래 키워드와 함께 나오는 가격
+        r'(?:제안|거래|드립니다|드려요|어떠|어때).*?([\d,]+)\s*원',  # "275,000원으로 제안" 등
+        r'Gives\s+(?:원|KRW)[:\s]+([\d,]+)',  # "Gives 원: 265000" 형식
+        r'Player\s+\w+\s+Gives\s+(?:원|KRW)[:\s]+([\d,]+)',  # "Player BLUE Gives 원: 265000" 형식
+        r'(?:원|KRW)[:\s]+([\d,]+)',  # "원: 265000" 형식
+        r'([\d,]{5,})\s*원',  # "265,000원" 형식 (콤마 포함)
     ]
     
     for msg_data in negotiation_data:
         msg = str(msg_data.get('msg', ''))
         role = msg_data.get('role', '')
+        
+        # System, Referee 메시지는 건너뛰기
+        if role not in ['Seller', 'Buyer']:
+            continue
+            
+        turn_counter += 1  # 턴 증가
+        
+        # ACCEPT 메시지는 가격 제안이 아니므로 건너뛰기 (이전 제안을 수락하는 것)
+        if 'ACCEPT' in msg.upper() or '수락' in msg or '✅' in msg:
+            continue
         
         # PROPOSED_TRADE 태그에서 가격 추출 시도 (XML 파싱 사용)
         price = None
@@ -408,21 +420,21 @@ def extract_prices_from_negotiation(negotiation_data, scenario_info, actual_fina
             numbers = re.findall(r'\d{5,}', msg_clean)
             if numbers:
                 try:
-                    # 가장 큰 숫자를 가격으로 간주 (단, 너무 큰 숫자는 제외)
+                    # 마지막 가격을 제안 가격으로 간주 (보통 실제 제안은 메시지 끝에 위치)
                     candidate_prices = [int(n) for n in numbers if 10000 <= int(n) < 10000000]  # 1만원~1천만원
                     if candidate_prices:
-                        price = max(candidate_prices)
+                        price = candidate_prices[-1]  # 마지막 가격 선택
                 except:
                     pass
         
         if price is not None:
-            # 역할에 따라 가격 추가
+            # 역할에 따라 가격 추가 (턴 번호 포함)
             if role == 'Seller':
-                seller_prices.append((round_num, price))
+                seller_prices.append((round_num, price, turn_counter))
                 last_offer_price = price
                 round_num += 0.5  # 판매자와 구매자 사이에 간격
             elif role == 'Buyer':
-                buyer_prices.append((round_num, price))
+                buyer_prices.append((round_num, price, turn_counter))
                 last_offer_price = price
                 round_num += 0.5
         
@@ -460,6 +472,7 @@ def extract_prices_from_negotiation(negotiation_data, scenario_info, actual_fina
         'rounds': max(int(round_num) + 1, 1)
     }
 
+
 def create_zopa_graph(price_data, scenarios):
     """
     ZOPA 협상 과정을 시각화하는 그래프를 생성합니다. (User Reference Style)
@@ -471,9 +484,9 @@ def create_zopa_graph(price_data, scenarios):
     
     # 데이터 병합 및 정렬 (시간순)
     all_offers = []
-    for r, p in price_data['seller_prices']:
+    for r, p, t in price_data['seller_prices']:
         all_offers.append({'round': r, 'price': p, 'role': 'Seller'})
-    for r, p in price_data['buyer_prices']:
+    for r, p, t in price_data['buyer_prices']:
         all_offers.append({'round': r, 'price': p, 'role': 'Buyer'})
     
     # 라운드 순으로 정렬
@@ -606,20 +619,74 @@ if streaming_available:
         
         with col1:
             st.markdown("**🦁 판매자 조건**")
-            seller_start = st.number_input("최초 제시가 (원)", value=scenarios.get("seller_start", 300000), step=10000)
-            seller_min = st.number_input("마지노선 (원)", value=scenarios.get("seller_min", 250000), step=10000)
+            seller_start = st.number_input(
+                "최초 제시가 (원)", 
+                value=scenarios.get("seller_start", 300000), 
+                min_value=1000,
+                max_value=100000000,
+                step=10000,
+                help="마지노선보다 높게 설정해야 합니다"
+            )
+            seller_min = st.number_input(
+                "마지노선 (원)", 
+                value=scenarios.get("seller_min", 250000), 
+                min_value=1000,
+                max_value=100000000,
+                step=10000,
+                help="이 가격 이하로는 판매하지 않습니다"
+            )
         
         with col2:
             st.markdown("**🐰 구매자 조건**")
-            buyer_start = st.number_input("최초 제시가 (원)", value=scenarios.get("buyer_start", 200000), step=10000, key="buyer_start_input")
-            buyer_max = st.number_input("최대 예산 (원)", value=scenarios.get("buyer_max", 300000), step=10000)
+            buyer_start = st.number_input(
+                "최초 제시가 (원)", 
+                value=scenarios.get("buyer_start", 200000), 
+                min_value=1000,
+                max_value=100000000,
+                step=10000, 
+                key="buyer_start_input",
+                help="최대 예산보다 낮게 설정해야 합니다"
+            )
+            buyer_max = st.number_input(
+                "최대 예산 (원)", 
+                value=scenarios.get("buyer_max", 300000), 
+                min_value=1000,
+                max_value=100000000,
+                step=10000,
+                help="이 가격 이상으로는 구매하지 않습니다"
+            )
         
         submitted = st.form_submit_button("🎯 협상 시작!", use_container_width=True)
     
-    # 실시간 협상 실행
+    # 입력값 검증 및 실시간 협상 실행
     if submitted:
+        # 입력값 검증 (숫자 타입 확인 - 프롬프트 인젝션 방지)
+        validation_errors = []
+        
+        try:
+            seller_start = int(seller_start)
+            seller_min = int(seller_min)
+            buyer_start = int(buyer_start)
+            buyer_max = int(buyer_max)
+        except (ValueError, TypeError):
+            validation_errors.append("⚠️ 가격은 숫자만 입력 가능합니다.")
+        
+        # 판매자: 최초 제시가는 마지노선보다 높아야 함
+        if seller_start <= seller_min:
+            validation_errors.append("🦁 판매자의 최초 제시가는 마지노선보다 **높게** 설정해야 합니다.")
+        
+        # 구매자: 최초 제시가는 최대 예산보다 낮아야 함
+        if buyer_start >= buyer_max:
+            validation_errors.append("🐰 구매자의 최초 제시가는 최대 예산보다 **낮게** 설정해야 합니다.")
+        
+        # ZOPA 검증
         if seller_min > buyer_max:
-            st.error("ZOPA가 존재하지 않아 협상을 시작할 수 없습니다.")
+            validation_errors.append("❌ ZOPA가 존재하지 않습니다. (판매자 마지노선 > 구매자 최대 예산)")
+        
+        # 에러가 있으면 표시하고 중단
+        if validation_errors:
+            for error in validation_errors:
+                st.error(error)
         else:
             st.markdown("---")
             st.markdown("### 💬 실시간 협상 진행")
@@ -643,6 +710,10 @@ if streaming_available:
             # 실시간 가격 추적용 리스트
             realtime_prices = []  # [(step, price, role), ...]
             step_counter = 0
+            
+            # 그래프 키 카운터 (중복 방지)
+            if "graph_update_counter" not in st.session_state:
+                st.session_state.graph_update_counter = 0
             
             # 시작 메시지
             status_container.info("🔄 협상을 시작합니다... Kanana AI가 생각 중입니다.")
@@ -685,8 +756,8 @@ if streaming_available:
                             if player == "Seller":
                                 step_counter += 1
                             current_round = step_counter if step_counter > 0 else 1
-                            # 같은 라운드 내에서 판매자(왼쪽)/구매자(오른쪽) 구분
-                            x_pos = current_round - 0.2 if player == "Seller" else current_round + 0.2
+                            # 같은 라운드 내에서 판매자(왼쪽)/구매자(오른쪽) 구분 (간격을 넓혀 텍스트 겹침 방지)
+                            x_pos = current_round - 0.3 if player == "Seller" else current_round + 0.3
                             realtime_prices.append((x_pos, price, player, current_round))
                         
                         # 메시지 포맷팅
@@ -792,10 +863,12 @@ if streaming_available:
                             rt_fig.add_trace(go.Scatter(
                                 x=seller_x, y=seller_y,
                                 mode='markers+text',
-                                marker=dict(size=14, color='#FF4B4B', symbol='circle'),
+                                marker=dict(size=12, color='#FF4B4B', symbol='circle'),
                                 text=[f'{p:,}' for p in seller_y],
                                 textposition='top center',
-                                name='🦁 판매자'
+                                textfont=dict(size=9),
+                                name='🦁 판매자',
+                                hovertemplate='판매자: %{y:,}원<extra></extra>'
                             ))
                         
                         # 구매자 점
@@ -803,10 +876,12 @@ if streaming_available:
                             rt_fig.add_trace(go.Scatter(
                                 x=buyer_x, y=buyer_y,
                                 mode='markers+text',
-                                marker=dict(size=14, color='#1E90FF', symbol='circle'),
+                                marker=dict(size=12, color='#1E90FF', symbol='circle'),
                                 text=[f'{p:,}' for p in buyer_y],
                                 textposition='bottom center',
-                                name='🐰 구매자'
+                                textfont=dict(size=9),
+                                name='🐰 구매자',
+                                hovertemplate='구매자: %{y:,}원<extra></extra>'
                             ))
                         
                         # 라운드 목록 (정수만)
@@ -830,7 +905,8 @@ if streaming_available:
                             height=350
                         )
                         
-                        graph_container.plotly_chart(rt_fig, use_container_width=True, key=f"rt_graph_{len(realtime_prices)}")
+                        st.session_state.graph_update_counter += 1
+                        graph_container.plotly_chart(rt_fig, use_container_width=True, key=f"rt_graph_{st.session_state.graph_update_counter}")
                 
                 status_container.empty()
                 
@@ -875,21 +951,53 @@ if streaming_available:
                         with col4:
                             st.metric("협상 라운드", f"{price_data['rounds']}회")
                         
-                        # 협상 상세 정보
-                        with st.expander("📋 협상 상세 정보"):
-                            st.write("**판매자 제안 내역:**")
-                            if price_data['seller_prices']:
-                                for round_num, price in price_data['seller_prices']:
-                                    st.write(f"- 라운드 {round_num:.1f}: {price:,}원")
+                        # 협상 결과 분석 대시보드
+                        with st.expander("📊 협상 결과 상세 분석", expanded=True):
+                            if price_data['final_price']:
+                                final_p = price_data['final_price']
+                                zopa_total = buyer_max - seller_min
+                                
+                                # 1. 이익 분배 (Surplus Distribution)
+                                if zopa_total > 0:
+                                    seller_surplus = final_p - seller_min
+                                    buyer_surplus = buyer_max - final_p
+                                    
+                                    seller_share = (seller_surplus / zopa_total) * 100
+                                    buyer_share = (buyer_surplus / zopa_total) * 100
+                                    
+                                    st.subheader("💰 이익 공유 (Surplus Share)")
+                                    st.write(f"ZOPA(협상 가능 범위) 내에서 발생한 총 이익 **{zopa_total:,}원**을 어떻게 나누었는지 보여줍니다.")
+                                    
+                                    # 이익 분배 Progress Bar
+                                    st.progress(seller_share / 100)
+                                    s_col, b_col = st.columns(2)
+                                    with s_col:
+                                        st.write(f"🦁 **판매자 이익**: {seller_share:.1f}% (+{seller_surplus:,}원)")
+                                        st.caption(f"(최소 판매가 {seller_min:,}원 대비)")
+                                    with b_col:
+                                        st.write(f"🐰 **구매자 이익**: {buyer_share:.1f}% (+{buyer_surplus:,}원)")
+                                        st.caption(f"(최대 예산 {buyer_max:,}원 대비)")
+                                
+                                st.divider()
+                                
+                                # 2. 양보 분석 (Concession Analysis)
+                                st.subheader("🤝 양보 분석")
+                                c_col1, c_col2 = st.columns(2)
+                                
+                                with c_col1:
+                                    seller_concession = seller_start - final_p
+                                    seller_conc_rate = (seller_concession / (seller_start - seller_min)) * 100 if (seller_start - seller_min) != 0 else 0
+                                    st.metric("판매자 총 양보", f"-{seller_concession:,}원", f"{seller_conc_rate:.1f}% 양보")
+                                    st.caption(f"희망가 {seller_start:,}원 → 최종 {final_p:,}원")
+                                    
+                                with c_col2:
+                                    buyer_concession = final_p - buyer_start
+                                    buyer_conc_rate = (buyer_concession / (buyer_max - buyer_start)) * 100 if (buyer_max - buyer_start) != 0 else 0
+                                    st.metric("구매자 총 양보", f"+{buyer_concession:,}원", f"{buyer_conc_rate:.1f}% 양보")
+                                    st.caption(f"희망가 {buyer_start:,}원 → 최종 {final_p:,}원")
                             else:
-                                st.write("제안 내역 없음")
-                            
-                            st.write("**구매자 제안 내역:**")
-                            if price_data['buyer_prices']:
-                                for round_num, price in price_data['buyer_prices']:
-                                    st.write(f"- 라운드 {round_num:.1f}: {price:,}원")
-                            else:
-                                st.write("제안 내역 없음")
+                                st.warning("합의된 최종 가격이 없어 분석할 수 없습니다.")
+
                             
                             if price_data['final_price']:
                                 if seller_min <= price_data['final_price'] <= buyer_max:
