@@ -897,21 +897,52 @@ if streaming_available:
                         with col4:
                             st.metric("협상 라운드", f"{price_data['rounds']}회")
                         
-                        # 협상 상세 정보
-                        with st.expander("📋 협상 상세 정보"):
-                            st.write("**판매자 제안 내역:**")
-                            if price_data['seller_prices']:
-                                for round_num, price, turn in price_data['seller_prices']:
-                                    st.write(f"- Chatting {turn} (라운드 {round_num:.1f}): {price:,}원")
+                        # 협상 결과 분석 대시보드
+                        with st.expander("📊 협상 결과 상세 분석", expanded=True):
+                            if price_data['final_price']:
+                                final_p = price_data['final_price']
+                                zopa_total = buyer_max - seller_min
+                                
+                                # 1. 이익 분배 (Surplus Distribution)
+                                if zopa_total > 0:
+                                    seller_surplus = final_p - seller_min
+                                    buyer_surplus = buyer_max - final_p
+                                    
+                                    seller_share = (seller_surplus / zopa_total) * 100
+                                    buyer_share = (buyer_surplus / zopa_total) * 100
+                                    
+                                    st.subheader("💰 이익 공유 (Surplus Share)")
+                                    st.write(f"ZOPA(협상 가능 범위) 내에서 발생한 총 이익 **{zopa_total:,}원**을 어떻게 나누었는지 보여줍니다.")
+                                    
+                                    # 이익 분배 Progress Bar
+                                    st.progress(seller_share / 100)
+                                    s_col, b_col = st.columns(2)
+                                    with s_col:
+                                        st.write(f"🦁 **판매자 이익**: {seller_share:.1f}% (+{seller_surplus:,}원)")
+                                        st.caption(f"(최소 판매가 {seller_min:,}원 대비)")
+                                    with b_col:
+                                        st.write(f"🐰 **구매자 이익**: {buyer_share:.1f}% (+{buyer_surplus:,}원)")
+                                        st.caption(f"(최대 예산 {buyer_max:,}원 대비)")
+                                
+                                st.divider()
+                                
+                                # 2. 양보 분석 (Concession Analysis)
+                                st.subheader("🤝 양보 분석")
+                                c_col1, c_col2 = st.columns(2)
+                                
+                                with c_col1:
+                                    seller_concession = seller_start - final_p
+                                    seller_conc_rate = (seller_concession / (seller_start - seller_min)) * 100 if (seller_start - seller_min) != 0 else 0
+                                    st.metric("판매자 총 양보", f"-{seller_concession:,}원", f"{seller_conc_rate:.1f}% 양보")
+                                    st.caption(f"희망가 {seller_start:,}원 → 최종 {final_p:,}원")
+                                    
+                                with c_col2:
+                                    buyer_concession = final_p - buyer_start
+                                    buyer_conc_rate = (buyer_concession / (buyer_max - buyer_start)) * 100 if (buyer_max - buyer_start) != 0 else 0
+                                    st.metric("구매자 총 양보", f"+{buyer_concession:,}원", f"{buyer_conc_rate:.1f}% 양보")
+                                    st.caption(f"희망가 {buyer_start:,}원 → 최종 {final_p:,}원")
                             else:
-                                st.write("제안 내역 없음")
-                            
-                            st.write("**구매자 제안 내역:**")
-                            if price_data['buyer_prices']:
-                                for round_num, price, turn in price_data['buyer_prices']:
-                                    st.write(f"- Chatting {turn} (라운드 {round_num:.1f}): {price:,}원")
-                            else:
-                                st.write("제안 내역 없음")
+                                st.warning("합의된 최종 가격이 없어 분석할 수 없습니다.")
 
                             
                             if price_data['final_price']:
