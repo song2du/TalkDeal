@@ -619,20 +619,74 @@ if streaming_available:
         
         with col1:
             st.markdown("**🦁 판매자 조건**")
-            seller_start = st.number_input("최초 제시가 (원)", value=scenarios.get("seller_start", 300000), step=10000)
-            seller_min = st.number_input("마지노선 (원)", value=scenarios.get("seller_min", 250000), step=10000)
+            seller_start = st.number_input(
+                "최초 제시가 (원)", 
+                value=scenarios.get("seller_start", 300000), 
+                min_value=1000,
+                max_value=100000000,
+                step=10000,
+                help="마지노선보다 높게 설정해야 합니다"
+            )
+            seller_min = st.number_input(
+                "마지노선 (원)", 
+                value=scenarios.get("seller_min", 250000), 
+                min_value=1000,
+                max_value=100000000,
+                step=10000,
+                help="이 가격 이하로는 판매하지 않습니다"
+            )
         
         with col2:
             st.markdown("**🐰 구매자 조건**")
-            buyer_start = st.number_input("최초 제시가 (원)", value=scenarios.get("buyer_start", 200000), step=10000, key="buyer_start_input")
-            buyer_max = st.number_input("최대 예산 (원)", value=scenarios.get("buyer_max", 300000), step=10000)
+            buyer_start = st.number_input(
+                "최초 제시가 (원)", 
+                value=scenarios.get("buyer_start", 200000), 
+                min_value=1000,
+                max_value=100000000,
+                step=10000, 
+                key="buyer_start_input",
+                help="최대 예산보다 낮게 설정해야 합니다"
+            )
+            buyer_max = st.number_input(
+                "최대 예산 (원)", 
+                value=scenarios.get("buyer_max", 300000), 
+                min_value=1000,
+                max_value=100000000,
+                step=10000,
+                help="이 가격 이상으로는 구매하지 않습니다"
+            )
         
         submitted = st.form_submit_button("🎯 협상 시작!", use_container_width=True)
     
-    # 실시간 협상 실행
+    # 입력값 검증 및 실시간 협상 실행
     if submitted:
+        # 입력값 검증 (숫자 타입 확인 - 프롬프트 인젝션 방지)
+        validation_errors = []
+        
+        try:
+            seller_start = int(seller_start)
+            seller_min = int(seller_min)
+            buyer_start = int(buyer_start)
+            buyer_max = int(buyer_max)
+        except (ValueError, TypeError):
+            validation_errors.append("⚠️ 가격은 숫자만 입력 가능합니다.")
+        
+        # 판매자: 최초 제시가는 마지노선보다 높아야 함
+        if seller_start <= seller_min:
+            validation_errors.append("🦁 판매자의 최초 제시가는 마지노선보다 **높게** 설정해야 합니다.")
+        
+        # 구매자: 최초 제시가는 최대 예산보다 낮아야 함
+        if buyer_start >= buyer_max:
+            validation_errors.append("🐰 구매자의 최초 제시가는 최대 예산보다 **낮게** 설정해야 합니다.")
+        
+        # ZOPA 검증
         if seller_min > buyer_max:
-            st.error("ZOPA가 존재하지 않아 협상을 시작할 수 없습니다.")
+            validation_errors.append("❌ ZOPA가 존재하지 않습니다. (판매자 마지노선 > 구매자 최대 예산)")
+        
+        # 에러가 있으면 표시하고 중단
+        if validation_errors:
+            for error in validation_errors:
+                st.error(error)
         else:
             st.markdown("---")
             st.markdown("### 💬 실시간 협상 진행")
