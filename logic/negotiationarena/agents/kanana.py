@@ -22,19 +22,8 @@ class KananaAgent(Agent):
         super().__init__(agent_name)
         self.run_epoch_time_ms = str(round(time.time() * 1000))
 
-        print(f"[DEBUG] KananaAgent init. Env KANANA_API type: {type(os.environ.get('KANANA_API'))}")
-        print(f"[DEBUG] KananaAgent init. Env KANANA_BASE_URL: {os.environ.get('KANANA_BASE_URL')}")
-
         self.api_key = os.environ.get("KANANA_API")
         self.base_url = os.environ.get("KANANA_BASE_URL")
-
-        if not self.api_key:
-            print("[DEBUG] KANANA_API not found in env, using hardcoded fallback.")
-            self.api_key = "***REMOVED***"
-        
-        if not self.base_url:
-            print("[DEBUG] KANANA_BASE_URL not found in env, using hardcoded fallback.")
-            self.base_url = "***REMOVED***"
 
         # Ensure base_url doesn't end with / if we append /chat/completions (usually /v1 is included, checking that)
         # The provided base_url ends with /v1, so we need to append /chat/completions
@@ -52,8 +41,6 @@ class KananaAgent(Agent):
             if seed is None
             else seed
         )
-
-        print(f"[DEBUG] Initializing KananaAgent with Endpoint: {self.chat_endpoint}")
         
         if model is None:
             # Try to list models or just default
