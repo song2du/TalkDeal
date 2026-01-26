@@ -64,21 +64,38 @@ class ExchangeGameDefaultParser(GameParser, ABC):
         :param s:
         :return:
         """
-        trade = {}
+        try:
+            trade = {}
 
-        c = s.strip().replace("\n", " ")
-        for player in c.split("|"):
-            player_name = player.split("Player")[1].split("Gives")[0].strip()
-            resources = player.split("Gives")[1].strip()
-            # NOTE: We are casting the resources to int.
-            parse_resources = {
-                i.split(":")[0].strip(): int(i.split(":")[1].strip())
-                for i in resources.split(",")
-            }
+            c = s.strip().replace("\n", " ")
+            for player in c.split("|"):
+                player_name = player.split("Player")[1].split("Gives")[0].strip()
+                resources = player.split("Gives")[1].strip()
+                # NOTE: We are casting the resources to int.
+                parse_resources = {
+                    i.split(":")[0].strip(): int(i.split(":")[1].strip())
+                    for i in resources.split(",")
+                }
 
-            trade[player_name] = parse_resources
+                parse_resources = {}
+                for i in resources.split(","):
+                    kv = i.split(":")
+                    if len(kv) < 2: continue # 형식이 깨졌으면 무시
+                    
+                    key = kv[0].strip()
+                    value_str = kv[1].strip()
+                    
+                    # 여기서 int() 변환하다가 에러나면 except로 점프
+                    parse_resources[key] = int(value_str)
 
-        return trade
+                trade[player_name] = parse_resources
+
+            return trade
+        except ValueError:
+            raise ValueError("SYSTEM_BLOCK: Invalid Data Format")
+            
+        except Exception:
+            raise ValueError("SYSTEM_BLOCK: Parsing Failed")
 
     def parse_trade(self, response, interest_tag):
         contents = get_tag_contents(response, interest_tag).lstrip().rstrip()

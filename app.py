@@ -1006,6 +1006,15 @@ if streaming_available:
                                     st.warning(f"⚠️ 합의 가격({price_data['final_price']:,}원)이 ZOPA 범위를 벗어났습니다.")
                     except Exception as e:
                         st.error(f"그래프 생성 오류: {e}")
+            except ValueError as e:
+                error_msg = str(e)
+                if "SYSTEM_BLOCK" in error_msg:
+                    # 파서가 던진 구조 신호를 받아서 UI에 그림
+                    st.error("[SYSTEM ALERT] 비정상적인 출력 형식이 감지되었습니다.")
+                    st.warning(f"시스템 보호를 위해 협상 세션을 강제 종료합니다.\n\n로그: {error_msg}")
+                    st.stop()
+                else:
+                    raise e
                 
             except Exception as e:
                 st.error(f"❌ 협상 중 오류 발생: {e}")
