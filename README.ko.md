@@ -20,7 +20,7 @@
 
 ## 전체 아키텍처
 
-LLM 에이전트 간 협상을 위한 오픈소스 프레임워크 [NegotiationArena](https://github.com/vinid/NegotiationArena)를 기반으로 했다. 이 저장소는 그 위에 한국어 프롬프트, 카카오 Kanana 2 에이전트, 룰 베이스 검증기, 반려된 답을 다시 쓰게 하는 턴 루프를 추가했다.
+LLM 에이전트 간 협상을 위한 오픈소스 프레임워크 [NegotiationArena](https://github.com/vinid/NegotiationArena)를 기반으로 작동한다.
 
 <div align="center">
 <picture>
@@ -84,8 +84,8 @@ TalkDeal/
 | 팀원 | 역할 |
 | --- | --- |
 | [송이두](https://song2du.github.io/) | 프로젝트 총괄 및 서비스 기획<br/>협상 엔진 커스터마이징 및 프롬프트 최적화<br/>검증 시스템 설계 및 구현 |
-| 안인성 | UI 설계 및 구현<br/>실시간 시스템 연동 |
-| 한세진 | 인간 기반 실험 운영<br/>데이터 분석 및 시각화<br/>데모 영상 제작 |
+| [안인성](https://github.com/aninsung) | UI 설계 및 구현<br/>실시간 시스템 연동 |
+| [한세진](https://github.com/han-se-jin) | 인간 기반 실험 운영<br/>데이터 분석 및 시각화<br/>데모 영상 제작 |
 
 `logic/negotiationarena/`의 협상 프레임워크는 [NegotiationArena](https://github.com/vinid/NegotiationArena)에서 가져왔다.
 

@@ -20,7 +20,7 @@
 
 ## How it works
 
-The project is built on [NegotiationArena](https://github.com/vinid/NegotiationArena), an open-source framework for negotiation between LLM agents. On top of it this repository adds Korean prompts, an agent for Kakao's Kanana 2, a rule-based checker, and a turn loop that makes an agent rewrite a reply the checker sent back.
+It runs on [NegotiationArena](https://github.com/vinid/NegotiationArena), an open-source framework for negotiation between LLM agents.
 
 <div align="center">
 <picture>
@@ -84,8 +84,8 @@ Built by team 깍쟁이들 for the AI Agent Competition hosted by Kakao and the 
 | Member | Role |
 | --- | --- |
 | [Yidu Song](https://song2du.github.io/) (송이두) | Project lead and service planning<br/>Negotiation engine customization and prompt optimization<br/>Design and implementation of the checker |
-| Insung An (안인성) | UI design and implementation<br/>Real-time system integration |
-| Sejin Han (한세진) | Running the human experiment<br/>Data analysis and visualization<br/>Demo video |
+| [Insung An](https://github.com/aninsung) (안인성) | UI design and implementation<br/>Real-time system integration |
+| [Sejin Han](https://github.com/han-se-jin) (한세진) | Running the human experiment<br/>Data analysis and visualization<br/>Demo video |
 
 The negotiation framework in `logic/negotiationarena/` comes from [NegotiationArena](https://github.com/vinid/NegotiationArena):
 
