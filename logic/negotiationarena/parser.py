@@ -1,3 +1,4 @@
+import copy
 from abc import ABC, abstractmethod
 from logic.negotiationarena.game_objects.trade import Trade
 from logic.negotiationarena.utils import *
@@ -77,23 +78,11 @@ class ExchangeGameDefaultParser(GameParser, ABC):
                     for i in resources.split(",")
                 }
 
-                parse_resources = {}
-                for i in resources.split(","):
-                    kv = i.split(":")
-                    if len(kv) < 2: continue # 형식이 깨졌으면 무시
-                    
-                    key = kv[0].strip()
-                    value_str = kv[1].strip()
-                    
-                    # 여기서 int() 변환하다가 에러나면 except로 점프
-                    parse_resources[key] = int(value_str)
-
                 trade[player_name] = parse_resources
 
             return trade
         except ValueError:
             raise ValueError("SYSTEM_BLOCK: Invalid Data Format")
-            
         except Exception:
             raise ValueError("SYSTEM_BLOCK: Parsing Failed")
 

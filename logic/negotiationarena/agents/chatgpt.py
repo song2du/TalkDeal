@@ -1,20 +1,25 @@
-import copy
-import os
-
 import os
 import random
-from logic.negotiationarena.agents.agents import Agent
 import time
-from logic.negotiationarena.constants import AGENT_TWO, AGENT_ONE
-from logic.negotiationarena.agents.agent_behaviours import SelfCheckingAgent
 from copy import deepcopy
+
+from openai import OpenAI
+
+from logic.negotiationarena.agents.agent_behaviours import SelfCheckingAgent
+from logic.negotiationarena.agents.agents import Agent
+from logic.negotiationarena.constants import AGENT_ONE, AGENT_TWO
 
 
 class ChatGPTAgent(Agent):
+    """OpenAI agent. Used as the GPT-4o baseline in the experiment notebook.
+
+    Reads the key from ``OPENAI_API_KEY``.
+    """
+
     def __init__(
         self,
         agent_name: str,
-        model="gpt-4-1106-preview",
+        model="gpt-4o",
         temperature=0.7,
         max_tokens=400,
         seed=None,
@@ -29,15 +34,13 @@ class ChatGPTAgent(Agent):
             if seed is None
             else seed
         )
-        # self.client = OpenAI(api_key=os.environ.get("OPENAI_API_KEY")) # REMOVED
+        self.client = OpenAI(api_key=os.environ.get("OPENAI_API_KEY"))
         self.temperature = temperature
         self.max_tokens = max_tokens
-        print(f"[{agent_name}] WARNING: ChatGPTAgent is initialized but OpenAI integration is DISABLED.")
 
     def init_agent(self, system_prompt, role):
         if AGENT_ONE in self.agent_name:
             # we use the user role to tell the assistant that it has to start.
-
             self.update_conversation_tracking(
                 self.prompt_entity_initializer, system_prompt
             )
@@ -48,34 +51,31 @@ class ChatGPTAgent(Agent):
                 self.prompt_entity_initializer, system_prompt
             )
         else:
-            raise "No Player 1 or Player 2 in role"
+            raise ValueError("No Player 1 or Player 2 in role")
 
     def __deepcopy__(self, memo):
         """
-        Deepcopy is needed because we cannot pickle the llama object.
-        :param memo:
-        :return:
+        Deepcopy is needed because we cannot pickle the client object.
         """
         cls = self.__class__
         result = cls.__new__(cls)
         memo[id(self)] = result
         for k, v in self.__dict__.items():
-            # if k == "client" and not isinstance(v, str):
-            #     v = v.__class__.__name__
+            if k == "client" and not isinstance(v, str):
+                v = v.__class__.__name__
             setattr(result, k, deepcopy(v, memo))
         return result
 
     def chat(self):
-        # chat = self.client.chat.completions.create(
-        #     model=self.model,
-        #     messages=self.conversation,
-        #     temperature=self.temperature,
-        #     max_tokens=self.max_tokens,
-        #     seed=self.seed,
-        # )
+        chat = self.client.chat.completions.create(
+            model=self.model,
+            messages=self.conversation,
+            temperature=self.temperature,
+            max_tokens=self.max_tokens,
+            seed=self.seed,
+        )
 
-        # return chat.choices[0].message.content
-        raise NotImplementedError("OpenAI API has been disabled in this project. Please use KananaAgent.")
+        return chat.choices[0].message.content
 
     def update_conversation_tracking(self, role, message):
         self.conversation.append({"role": role, "content": message})

@@ -1,6 +1,5 @@
 import os
 import copy
-from logic.negotiationarena.agents import ChatGPTAgent
 
 
 def extract_multiple_tags(response, interest_tags):
@@ -11,19 +10,6 @@ def extract_multiple_tags(response, interest_tags):
     :return:
     """
     return [get_tag_contents(response, tag) for tag in interest_tags]
-
-
-def factory_agent(name, agent_name):
-    """
-    Simple factory to create agents
-    :param name:
-    :param agent_name:
-    :return:
-    """
-    if name == "gpt-4":
-        return ChatGPTAgent(agent_name=agent_name, model="gpt-4-1106-preview")
-    elif name == "gpt-3.5":
-        return ChatGPTAgent(agent_name=agent_name, model="gpt-3.5-turbo-1106")
 
 
 def get_tag_contents(response, interest_tag):

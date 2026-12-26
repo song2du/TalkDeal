@@ -1,4 +1,17 @@
-from logic.negotiationarena.constants import *
+from logic.negotiationarena.constants import (
+    ACCEPTING_TAG,
+    AGENT_ONE,
+    AGENT_TWO,
+    GOALS_TAG,
+    MESSAGE_TAG,
+    MONEY_TOKEN,
+    PLAYER_ANSWER_TAG,
+    PROPOSAL_COUNT_TAG,
+    PROPOSED_TRADE_TAG,
+    REASONING_TAG,
+    REJECTION_TAG,
+    RESOURCES_TAG,
+)
 
 
 def buy_sell_prompt(
@@ -111,7 +124,7 @@ def buy_sell_prompt(
 <{REASONING_TAG}> [당신의 전략적 사고] </{REASONING_TAG}>
 <{PLAYER_ANSWER_TAG}> [PROPOSAL / ACCEPT / REJECTION] </{PLAYER_ANSWER_TAG}>
 <{PROPOSED_TRADE_TAG}> [제안 내용] </{PROPOSED_TRADE_TAG}>
-<{MESSAGE_TAG}> [상대방에게 보낼 메시지] </{MESSAGE_TAG}
+<{MESSAGE_TAG}> [상대방에게 보낼 메시지] </{MESSAGE_TAG}>
 ```
 
 모든 항목을 빠짐 없이 포함하십시오.
