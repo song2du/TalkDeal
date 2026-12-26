@@ -1,11 +1,12 @@
-
+# Negotiation logic
 requests
 python-dotenv==1.0.0
-matplotlib==3.7.3
-anthropic==0.5.0
+
+# Web demo
 streamlit==1.28.2
-ipykernel>=6.29.0
-streamlit
-watchdog
 plotly>=5.0.0
-nbformat
+watchdog
+
+# Experiment notebook (GPT-4o baseline)
+openai
+ipykernel>=6.29.0

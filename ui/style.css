@@ -1,0 +1,249 @@
+/* 폰트 적용 */
+@import url('https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@300;400;700&display=swap');
+
+html, body, [class*="css"] {
+    font-family: 'Noto Sans KR', sans-serif;
+}
+
+/* 전체 페이지 배경 (카카오톡 스타일 - 따뜻한 톤 + 패턴) */
+.stApp {
+    background: 
+        radial-gradient(circle at 20% 50%, rgba(255, 255, 255, 0.3) 0%, transparent 50%),
+        radial-gradient(circle at 80% 80%, rgba(255, 255, 255, 0.2) 0%, transparent 50%),
+        repeating-linear-gradient(45deg, transparent, transparent 10px, rgba(255, 255, 255, 0.03) 10px, rgba(255, 255, 255, 0.03) 20px),
+        linear-gradient(to bottom, #fef9f3 0%, #fdf5e6 50%, #f5e6d3 100%);
+    background-attachment: fixed;
+}
+
+/* 메인 컨테이너 스타일 */
+.main .block-container {
+    padding-top: 2rem;
+    padding-bottom: 2rem;
+    max-width: 1200px;
+}
+
+/* 타이틀 스타일 */
+h1 {
+    color: #2c3e50;
+    text-shadow: 0 1px 3px rgba(0,0,0,0.1);
+    font-weight: 700;
+}
+
+h5 {
+    color: #6c757d;
+    font-weight: 400;
+}
+
+h2, h3 {
+    color: #495057;
+}
+
+/* 폼 컨테이너 스타일 (카드 스타일) */
+.stForm {
+    background: white;
+    border-radius: 20px;
+    padding: 30px;
+    box-shadow: 0 8px 30px rgba(0,0,0,0.12);
+    border: 1px solid #e9ecef;
+}
+
+/* 입력 필드 스타일 */
+.stTextInput input, .stNumberInput input {
+    border-radius: 10px;
+    border: 2px solid #e9ecef;
+    font-size: 14px;
+    transition: all 0.3s ease;
+}
+
+.stTextInput input:focus, .stNumberInput input:focus {
+    border-color: #FEE500;
+    box-shadow: 0 0 0 3px rgba(254, 229, 0, 0.1);
+}
+
+/* 버튼 스타일 (카카오톡 옐로우) */
+.stButton>button {
+    background: linear-gradient(135deg, #FEE500 0%, #FAD000 100%);
+    color: #3c1e1e;
+    font-weight: 700;
+    border: none;
+    border-radius: 12px;
+    padding: 12px 24px;
+    font-size: 16px;
+    box-shadow: 0 4px 15px rgba(254, 229, 0, 0.3);
+    transition: all 0.3s ease;
+}
+
+.stButton>button:hover {
+    background: linear-gradient(135deg, #FAD000 0%, #F0C000 100%);
+    box-shadow: 0 6px 20px rgba(254, 229, 0, 0.4);
+    transform: translateY(-2px);
+}
+
+/* 채팅방 배경 (카카오톡 스타일 그라디언트) */
+.chat-container {
+    background: linear-gradient(135deg, #a8c0de 0%, #c9daf8 50%, #e8f0fe 100%);
+    background-image: 
+        linear-gradient(135deg, #a8c0de 0%, #c9daf8 50%, #e8f0fe 100%),
+        repeating-linear-gradient(45deg, transparent, transparent 35px, rgba(255,255,255,.1) 35px, rgba(255,255,255,.1) 70px);
+    border-radius: 15px;
+    padding: 20px;
+    height: 600px;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    border: 1px solid #9cb3d1;
+    box-shadow: 0 8px 30px rgba(0,0,0,0.12);
+}
+
+/* 알림 메시지 스타일 */
+.stSuccess, .stWarning, .stInfo, .stError {
+    border-radius: 12px;
+    border-left-width: 4px;
+}
+
+/* 메트릭 카드 스타일 */
+[data-testid="stMetricValue"] {
+    font-size: 24px;
+    font-weight: 700;
+    color: #2c3e50;
+}
+
+
+/* 말풍선 라인 */
+.message-row {
+    display: flex;
+    margin-bottom: 15px;
+    align-items: flex-start;
+    width: 100%;
+}
+
+/* [판매자] 상대방 스타일 */
+.seller-row {
+    justify-content: flex-start;
+}
+.profile-img {
+    width: 42px;
+    height: 42px;
+    background-color: #ffffff;
+    border-radius: 16px; 
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    margin-right: 10px;
+    font-size: 24px;
+    border: 1px solid #ededed;
+    flex-shrink: 0;
+}
+.seller-content {
+    display: flex;
+    flex-direction: column;
+    max-width: 70%;
+}
+.seller-name {
+    font-size: 13px;
+    color: #4b4b4b;
+    margin-bottom: 5px;
+    margin-left: 2px;
+}
+.bubble-seller {
+    background-color: #FFFFFF;
+    color: #000000;
+    padding: 10px 14px;
+    border-radius: 4px 15px 15px 15px;
+    font-size: 14px;
+    line-height: 1.5;
+    box-shadow: 0 1px 2px rgba(0,0,0,0.1);
+    position: relative;
+}
+
+/* [구매자] 나 스타일 */
+.buyer-row {
+    justify-content: flex-end;
+}
+.bubble-buyer {
+    background-color: #FEE500; 
+    color: #000000;
+    padding: 10px 14px;
+    border-radius: 15px 4px 15px 15px;
+    font-size: 14px;
+    line-height: 1.5;
+    box-shadow: 0 1px 2px rgba(0,0,0,0.1);
+    max-width: 70%;
+    position: relative;
+}
+
+/* [시스템/심판] 메시지 스타일 */
+.system-row {
+    justify-content: center;
+    margin: 10px 0;
+}
+.system-bubble {
+    background-color: rgba(0,0,0,0.1);
+    color: #ffffff;
+    font-size: 12px;
+    padding: 4px 14px;
+    border-radius: 20px;
+    text-align: center;
+    text-shadow: 0 1px 1px rgba(0,0,0,0.2);
+}
+.referee-bubble {
+    background-color: #3a3a3a;
+    color: #ffffff;
+    font-size: 13px;
+    padding: 12px 20px;
+    border-radius: 10px;
+    text-align: center;
+    box-shadow: 0 4px 10px rgba(0,0,0,0.2);
+    max-width: 90%;
+    border: 1px solid #555;
+}
+
+/* [속마음/Reason] 통합 스타일 */
+.integrated-thought {
+    font-size: 12px;
+    color: #666;
+    background-color: #f8f9fa;
+    padding: 6px 12px;
+    border-radius: 10px;
+    margin-bottom: 5px;
+    border: 1px dashed #ced4da;
+    font-style: italic;
+    width: fit-content;
+    max-width: 100%;
+}
+
+/* 구매자 컬럼 래퍼 (말풍선 + 속마음 정렬용) */
+.buyer-col {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    max-width: 70%;
+}
+.buyer-col .integrated-thought {
+    align-self: flex-end;
+    text-align: right;
+    background-color: #fffde7; /* 구매자 느낌 (살짝 노랑) */
+}
+
+/* 컨트롤 패널 */
+.control-panel {
+    background-color: #ffffff;
+    padding: 20px;
+    border-radius: 15px;
+    border: 1px solid #e0e0e0;
+    box-shadow: 0 2px 10px rgba(0,0,0,0.05);
+}
+
+/* 버튼 스타일 */
+.stButton>button {
+    background-color: #FEE500 !important;
+    color: #191919 !important;
+    border: none !important;
+    font-weight: bold !important;
+    width: 100%;
+    padding: 12px;
+    border-radius: 8px;
+}
+.stButton>button:hover {
+    background-color: #fdd835 !important;
+}
