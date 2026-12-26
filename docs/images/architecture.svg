@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="40 22 1206 416" width="1206" height="416" role="img" aria-labelledby="title">
+  <title id="title">TalkDeal architecture: user interface, controller, buyer and seller agents, verifier, XML parser and session state</title>
+  <defs>
+    <marker id="arrow" viewBox="0 0 12 10" refX="11" refY="5" markerWidth="12" markerHeight="10" markerUnits="userSpaceOnUse" orient="auto-start-reverse">
+      <path d="M0,0 L12,5 L0,10 L3,5 Z" fill="#1F2328"/>
+    </marker>
+    <marker id="arrow-red" viewBox="0 0 12 10" refX="11" refY="5" markerWidth="12" markerHeight="10" markerUnits="userSpaceOnUse" orient="auto">
+      <path d="M0,0 L12,5 L0,10 L3,5 Z" fill="#E0352B"/>
+    </marker>
+  </defs>
+
+  <g fill="none" stroke="#1F2328" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+    <!-- agents <-> controller -->
+    <path d="M293,119 L353,191" marker-start="url(#arrow)" marker-end="url(#arrow)"/>
+    <path d="M523,119 L451,186" marker-start="url(#arrow)" marker-end="url(#arrow)"/>
+    <!-- user interface <-> controller -->
+    <path d="M216,255 L300,255" marker-start="url(#arrow)" marker-end="url(#arrow)"/>
+    <!-- controller -> verifier -> parser -> session state -->
+    <path d="M516,255 L577,255" marker-end="url(#arrow)"/>
+    <path d="M769,255 L843,255" marker-end="url(#arrow)"/>
+    <path d="M997,255 L1070,255" marker-end="url(#arrow)"/>
+    <!-- session state -> controller (next turn) -->
+    <path d="M1147,307 L1147,409 Q1147,419 1137,419 L364,419 Q354,419 354,409 L354,321" marker-end="url(#arrow)"/>
+  </g>
+  <!-- verifier -> controller: a reply that breaks a rule is sent back -->
+  <path d="M674,306 L674,364 Q674,370 668,370 L468,370 Q462,370 462,364 L462,321" fill="none" stroke="#E0352B" stroke-width="2.4" stroke-dasharray="9 7" stroke-linejoin="round" marker-end="url(#arrow-red)"/>
+
+  <g stroke="#3A3F45" stroke-width="1.4">
+    <rect x="216" y="41" width="152" height="76" fill="#DDE1EE"/>
+    <rect x="450" y="41" width="152" height="76" fill="#DDE1EE"/>
+    <rect x="62" y="218" width="152" height="76" fill="#FFFFFF"/>
+    <rect x="302" y="193" width="214" height="126" rx="18" fill="#5873BE"/>
+    <path d="M579,255 L674,205 L769,255 L674,305 Z" fill="#FBF0CE"/>
+    <rect x="845" y="218" width="152" height="76" fill="#FBF0CE"/>
+    <path d="M1072,224 L1072,287 A75.5,19 0 0 0 1223,287 L1223,224" fill="#E9E9E9"/>
+    <ellipse cx="1147.5" cy="224" rx="75.5" ry="19" fill="#E9E9E9"/>
+  </g>
+
+  <g font-family="Helvetica, Arial, sans-serif" font-weight="700" font-size="20" text-anchor="middle" fill="#111111">
+    <text x="292" y="86">Buyer Agent</text>
+    <text x="526" y="86">Seller Agent</text>
+    <text x="138" y="263">User Interface</text>
+    <text x="409" y="263" fill="#FFFFFF">Controller</text>
+    <text x="674" y="262">Verifier</text>
+    <text x="921" y="250">Parser</text>
+    <text x="921" y="276">(XML)</text>
+    <text x="1147.5" y="278">Session State</text>
+  </g>
+</svg>
